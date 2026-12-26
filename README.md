@@ -208,7 +208,11 @@ On GitHub, `.github/workflows/ci.yml` builds and tests the game on Linux, Window
 and macOS (x86-64 and ARM64) and builds the Android APKs. It is started by hand:
 Actions > ci > Run workflow. With a version it also publishes a release with that
 number and the description; without one, the results are only the artifacts of the
-run. They need nothing installed (SDL2 is inside). macOS blocks downloaded programs that are not signed: allow it with
+run. They need nothing installed (SDL2 is inside). GitHub's macOS machines are
+often full: the release does not wait for them, and its macOS files are added when
+they are ready. If all the attempts fail, "Re-run failed jobs" tries again.
+
+macOS blocks downloaded programs that are not signed: allow it with
 `xattr -d com.apple.quarantine mslug-sdl`.
 
 Each run signs the APKs with a new key, so Android does not update one with

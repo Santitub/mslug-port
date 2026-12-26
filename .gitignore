@@ -14,3 +14,4 @@ __pycache__/
 
 # Copies of what build.sh builds
 /ejecutables/
+/dist/

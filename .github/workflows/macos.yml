@@ -1,0 +1,47 @@
+# Builds the game for macOS, x86-64 and ARM64, on a single runner of either kind.
+# Called by ci.yml.
+name: macos
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --target x86_64-apple-darwin,aarch64-apple-darwin
+          rustup default stable
+          rustc -vV
+      - name: Build
+        run: >
+          cargo build --release --locked -p mslug-sdl --features static-sdl
+          --target x86_64-apple-darwin --target aarch64-apple-darwin
+      - name: Test
+        run: >
+          cargo test --release --locked --features mslug-sdl/static-sdl
+          -p mslug-sdl -p neogeo-hw -p mslug-game -p mslug-bridge -p mslug-core
+          -p mslug-sound -p mslug-video
+      - name: Package
+        run: |
+          tools/ci/package.sh macos-x86_64 target/x86_64-apple-darwin/release
+          tools/ci/package.sh macos-arm64 target/aarch64-apple-darwin/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: metal-slug-macos
+          path: dist/
+          if-no-files-found: error
+          overwrite: true

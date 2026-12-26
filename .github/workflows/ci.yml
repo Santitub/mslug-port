@@ -61,13 +61,9 @@ jobs:
           - { name: linux-arm64, os: ubuntu-22.04-arm }
           - { name: windows-x86_64, os: windows-latest }
           - { name: windows-arm64, os: windows-11-arm }
-          - { name: macos-x86_64, os: macos-15-intel }
-          - { name: macos-arm64, os: macos-latest }
     defaults:
       run:
         shell: bash
-    env:
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v7
       - name: Rust
@@ -97,26 +93,35 @@ jobs:
         if: matrix.name == 'linux-x86_64'
         run: cargo build --release --locked --workspace --features mslug-sdl/static-sdl
       - name: Package
-        run: |
-          dir=dist/metal-slug-${{ matrix.name }}
-          mkdir -p "$dir/licenses"
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp target/release/mslug-sdl.exe "$dir/"
-          else
-            cp target/release/mslug-sdl "$dir/"
-          fi
-          cp README.md THIRD_PARTY.md LICENSE-MIT LICENSE-APACHE "$dir/"
-          cp licenses/* crates/mslug-sdl/assets/OFL-*.txt "$dir/licenses/"
-          # The artifact is a zip, which loses the execution permission.
-          if [ "$RUNNER_OS" != Windows ]; then
-            tar -C dist -czf "$dir.tar.gz" "$(basename "$dir")"
-            rm -r "$dir"
-          fi
+        run: tools/ci/package.sh ${{ matrix.name }} target/release
       - uses: actions/upload-artifact@v7
         with:
           name: metal-slug-${{ matrix.name }}
           path: dist/
           if-no-files-found: error
+
+  # GitHub cancels a job that waits too long for a runner, and the macOS ones are
+  # often full: if one kind cannot do it, another is tried. Nothing else waits for
+  # these jobs.
+  macos:
+    needs: version
+    uses: ./.github/workflows/macos.yml
+    with:
+      os: macos-latest
+  macos-2:
+    needs: [version, macos]
+    if: always() && needs.version.result == 'success' && needs.macos.result != 'success'
+    uses: ./.github/workflows/macos.yml
+    with:
+      os: macos-26-intel
+  macos-3:
+    needs: [version, macos, macos-2]
+    if: >-
+      always() && needs.version.result == 'success' && needs.macos.result != 'success'
+      && needs.macos-2.result != 'success'
+    uses: ./.github/workflows/macos.yml
+    with:
+      os: macos-15
 
   android:
     name: android
@@ -165,6 +170,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: built
+          pattern: metal-slug-{linux,windows,android}*
       - name: Publish
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -184,3 +190,23 @@ jobs:
           ls -l files
           gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Metal Slug $VERSION" --notes "$DESCRIPTION"
+
+  # Adds macOS to the release when it is ready.
+  release-macos:
+    needs: [version, release, macos, macos-2, macos-3]
+    if: >-
+      always() && needs.release.result == 'success' && (needs.macos.result == 'success'
+      || needs.macos-2.result == 'success' || needs.macos-3.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: metal-slug-macos
+          path: built
+      - name: Publish
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VERSION" built/*.tar.gz --repo "$GITHUB_REPOSITORY" --clobber

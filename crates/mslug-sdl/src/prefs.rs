@@ -172,11 +172,11 @@ impl Prefs {
                     "record_net" => set(&mut p.record_net),
                     "updates" => set(&mut p.updates),
                     "bios" => {
-                        p.bios = (!v.is_empty()).then(|| PathBuf::from(v));
+                        p.bios = full_path(v);
                         true
                     }
                     "rom" => {
-                        p.rom = (!v.is_empty()).then(|| PathBuf::from(v));
+                        p.rom = full_path(v);
                         true
                     }
                     "window" => v
@@ -243,9 +243,22 @@ impl Prefs {
     }
 }
 
+/// Path of a chosen file. The ones chosen in the menu are complete: a relative one
+/// (such as the old default, `internal/bios.zip`) counts as not chosen.
+fn full_path(v: &str) -> Option<PathBuf> {
+    Some(PathBuf::from(v)).filter(|p| p.has_root())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_full_paths() {
+        assert_eq!(full_path("internal/bios.zip"), None);
+        assert_eq!(full_path(""), None);
+        assert!(full_path("/a/neogeo.zip").is_some());
+    }
 
     #[test]
     fn round_trip() {

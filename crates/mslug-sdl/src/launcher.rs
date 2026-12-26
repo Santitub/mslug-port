@@ -1790,14 +1790,15 @@ impl Launcher {
         } else if note.is_some() {
             note
         } else if !rom_ok && self.page == Page::Main {
+            let name = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
             // First the BIOSes, then the game.
             Some(match (&info.bios, &info.rom) {
                 (Rom::Failed(p), _) => trf!("{} no contiene las BIOS de la Neo Geo: usa CARGAR BIOS o arrastra neogeo.zip a la ventana.", "{} has no Neo Geo BIOS: use LOAD BIOS or drag neogeo.zip onto the window.", p.display()),
                 (Rom::Missing(p), _) if p.as_os_str().is_empty() => tr("Falta la BIOS de la Neo Geo: usa CARGAR BIOS o arrastra neogeo.zip a la ventana.", "The Neo Geo BIOS is missing: use LOAD BIOS or drag neogeo.zip onto the window.").to_string(),
-                (Rom::Missing(p), _) => trf!("Faltan las BIOS de la Neo Geo ({}): usa CARGAR BIOS o arrastra neogeo.zip a la ventana.", "The Neo Geo BIOS is missing ({}): use LOAD BIOS or drag neogeo.zip onto the window.", p.display()),
+                (Rom::Missing(p), _) => trf!("{} ya no está donde lo elegiste: usa CARGAR BIOS o arrástralo a la ventana.", "{} is no longer where you chose it: use LOAD BIOS or drag it onto the window.", name(p)),
                 (_, Rom::Failed(p)) => trf!("{} no es un romset de Metal Slug: usa CARGAR ROM o arrastra mslug.zip a la ventana.", "{} is not a Metal Slug romset: use LOAD ROM or drag mslug.zip onto the window.", p.display()),
                 (_, Rom::Missing(p)) if p.as_os_str().is_empty() => tr("Falta el juego: usa CARGAR ROM o arrastra mslug.zip a la ventana.", "The game is missing: use LOAD ROM or drag mslug.zip onto the window.").to_string(),
-                (_, Rom::Missing(p)) => trf!("No se encuentra {}: usa CARGAR ROM o arrastra mslug.zip a la ventana.", "{} not found: use LOAD ROM or drag mslug.zip onto the window.", p.display()),
+                (_, Rom::Missing(p)) => trf!("{} ya no está donde lo elegiste: usa CARGAR ROM o arrástralo a la ventana.", "{} is no longer where you chose it: use LOAD ROM or drag it onto the window.", name(p)),
                 _ => tr("No arranca con estos ficheros: prueba con otro romset.", "It does not boot with these files: try another romset.").to_string(),
             })
         } else {
@@ -2664,7 +2665,7 @@ fn file_dialog(slot: &Mutex<Option<Child>>, what: Slot) -> Pick {
                   $d = New-Object System.Windows.Forms.OpenFileDialog; \
                   $d.Filter = 'ROM de Neo Geo (*.zip)|*.zip|Todos (*.*)|*.*'; \
                   if ($d.ShowDialog() -eq 'OK') { $d.FileName }";
-        return run(Command::new("powershell").args(["-NoProfile", "-Command", ps])).ok_or(());
+        return run(crate::console::hidden(Command::new("powershell").args(["-NoProfile", "-Command", ps]))).ok_or(());
     }
     if cfg!(target_os = "macos") {
         let s = format!("POSIX path of (choose file with prompt \"{title}\")");

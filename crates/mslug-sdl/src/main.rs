@@ -29,6 +29,10 @@
 //! `--speed N` replays N times faster (0 = no limit). The same recording works
 //! in `mslug play --replay` and `mslug verify-system --replay`.
 
+// Opened from its icon on Windows, without a terminal window (see `console`).
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
+mod console;
 mod debug;
 mod gpu;
 mod input;
@@ -411,7 +415,19 @@ const FORCED_SHOWN: u32 = 180;
 const POST_MAX_H: u32 = 1440;
 use launcher::Cmd;
 
-fn main() -> Result<()> {
+fn main() -> std::process::ExitCode {
+    console::attach();
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            console::show_error(&e);
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     let mut cli = Cli::parse();
     // The debug build always uses the port (and goes on if something is

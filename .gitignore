@@ -1,0 +1,16 @@
+/target/
+/build/
+/records
+/roms/
+*.zip
+*.bin
+*.p1
+*.png
+*.wav
+__pycache__/
+*.pyc
+!crates/mslug-sdl/assets/*.png
+!/android/app/src/main/res/**/*.png
+
+# Copies of what build.sh builds
+/ejecutables/

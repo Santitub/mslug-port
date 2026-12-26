@@ -1,0 +1,24 @@
+[package]
+name = "mslug-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug (1:1 port): headless game for any frontend (Android, network) with logical pads and the base of the lockstep multiplayer"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }
+mslug-sound = { path = "../sound" }
+mslug-video = { path = "../video" }
+mslug-live = { path = "../live" }
+mslug-code = { path = "../mslug-code", default-features = false }
+mslug-bridge = { path = "../bridge", default-features = false }
+mslug-game = { path = "../game" }
+anyhow = "1.0"
+miniz_oxide = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[features]
+default = ["completo"]
+# The interpreter, which runs the original program, for whatever is not ported.
+completo = ["mslug-code/juego", "mslug-bridge/interprete"]

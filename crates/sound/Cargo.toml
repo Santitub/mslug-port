@@ -1,0 +1,15 @@
+[package]
+name = "mslug-sound"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug's sound program (Z80) ported to Rust"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }
+log = "0.4"
+
+[dev-dependencies]
+# The comparator needs the emulated Z80.
+neogeo-hw = { path = "../neogeo-hw", features = ["interprete"] }

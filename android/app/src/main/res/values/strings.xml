@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The interface texts are in the code, in both languages (L.java):
+     that way the language can be changed from the app settings. -->
+<resources>
+    <string name="app_name">Metal Slug</string>
+</resources>

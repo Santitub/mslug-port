@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'es.mslug.port'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'es.mslug.port'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName project.findProperty('appVersion') ?: '0.1'
+        // With -PdebugMenu, the debug app: separate from the normal one
+        // (another identifier and name), with the DEBUG tab in the settings.
+        def debugMenu = project.hasProperty('debugMenu')
+        buildConfigField 'boolean', 'DEBUG_MENU', "${debugMenu}"
+        manifestPlaceholders = [appName: debugMenu ? 'Metal Slug DEBUG' : '@string/app_name']
+        if (debugMenu) applicationIdSuffix '.depuracion'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with the debug key so that it can be installed directly;
+            // to publish it, set your own key here.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // The native library (libmslug.so) is left by `build-native.sh` in
+    // src/main/jniLibs/<abi>/.
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    // One APK per architecture (app-arm64-v8a-*.apk, ...) besides the universal
+    // one: with the universal one Android picks the library and, if there was a
+    // 32-bit installation, it may keep it.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            universalApk true
+        }
+    }
+}

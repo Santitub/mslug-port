@@ -1,0 +1,17 @@
+[package]
+name = "mslug-android"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug (1:1 port): native library (JNI) of the Android app (android/)"
+
+[lib]
+name = "mslug"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mslug-core = { path = "../mslug-core" }
+mslug-bridge = { path = "../bridge", default-features = false }
+mslug-game = { path = "../game" }
+jni = { version = "0.21", default-features = false }

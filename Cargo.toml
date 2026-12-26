@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/neogeo-hw", "crates/sound", "crates/video", "crates/game", "crates/bridge", "crates/mslug-code", "crates/mslug", "crates/mslug-sdl", "crates/mslug-debug", "crates/mslug-core", "crates/mslug-android", "crates/xtask"]
+default-members = ["crates/neogeo-hw", "crates/sound", "crates/video", "crates/game", "crates/bridge", "crates/mslug-code", "crates/mslug"]
+
+[profile.release]
+opt-level = 3
+lto = false
+codegen-units = 1
+
+[profile.dev]
+opt-level = 1

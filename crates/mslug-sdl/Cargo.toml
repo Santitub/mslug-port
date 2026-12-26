@@ -1,0 +1,44 @@
+[package]
+name = "mslug-sdl"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug (1:1 port): SDL2 frontend with window, sound and pads"
+
+[[bin]]
+name = "mslug-sdl"
+path = "src/main.rs"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }
+mslug-sound = { path = "../sound" }
+mslug-video = { path = "../video" }
+mslug-code = { path = "../mslug-code", default-features = false }
+mslug-live = { path = "../live" }
+mslug-bridge = { path = "../bridge", default-features = false }
+mslug-game = { path = "../game" }
+mslug-core = { path = "../mslug-core", default-features = false }
+anyhow = "1.0"
+log = "0.4"
+env_logger = "0.11"
+clap = { version = "4", features = ["derive"] }
+sdl2 = "0.38"
+fontdue = "0.9"
+miniz_oxide = "0.8"
+
+[features]
+default = ["completo"]
+# The interpreter, which runs the original program. Without it the result is the "port
+# only" executable (src/solo.rs, tools/port/solo.sh).
+completo = ["mslug-core/completo", "mslug-code/juego", "mslug-bridge/interprete"]
+# DEBUG tab in the settings (src/debug.rs).
+debug-menu = []
+# Mode, fps, frame and unported routines in the window title.
+title-info = []
+# SDL2 compiled from source into the executable instead of the system's library
+# (needs CMake and a C compiler).
+static-sdl = ["sdl2/bundled", "sdl2/static-link"]
+
+[build-dependencies]
+embed-resource = "3"

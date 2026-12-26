@@ -1,0 +1,10 @@
+[package]
+name = "mslug-live"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug: the hardware advances while a routine of the port runs (vblank halfway)"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }

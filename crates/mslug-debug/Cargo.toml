@@ -1,0 +1,19 @@
+[package]
+name = "mslug-debug"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug (1:1 port): windowed debugger"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }
+mslug-sound = { path = "../sound" }
+mslug-video = { path = "../video" }
+mslug-code = { path = "../mslug-code" }
+mslug-bridge = { path = "../bridge" }
+mslug-game = { path = "../game" }
+anyhow = "1.0"
+clap = { version = "4", features = ["derive"] }
+sdl2 = "0.38"
+eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }

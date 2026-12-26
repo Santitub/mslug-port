@@ -1,0 +1,21 @@
+# Forced palettes for sprites.py animations (when the code/table/
+# inheritance heuristic does not find the palette load or gets it wrong).
+# Format:   <script_hex> <palette_dec>     (palette = index at $14E00, 64 B each)
+# E.g.:     0a1b2c 123
+# MuzzleFx_Init[A-E] flashes (fx_explosions_platforms_crew_076000): the palette
+# is loaded by MuzzleFx_SndByScene_077670 (d1 = $10; $138 in scene 5)
+2dcc60 16
+2dccce 16
+2dcd3c 16
+2dcfac 16
+2dd006 16
+2dd060 16
+2dd0ba 16
+2dd114 16
+# ScriptedProp_Wall_Idle_076056 (flag/wall): ScriptedProp_SpawnFlagAndInit
+# loads $54 and $1D4; the sprite uses the second one (075690 is from the same
+# ScriptedProp_SpriteTable_075270)
+07527c 468
+075690 468
+# TurretCar's cannon (TurretCar_Cannon_04d186): palette $0E of the TurretCar
+292802 14

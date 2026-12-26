@@ -1,0 +1,17 @@
+[package]
+name = "mslug-code"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug (1:1 port): runs the port's routines and, where there is none, the user's ROM"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }
+mslug-live = { path = "../live" }
+log = "0.4"
+
+[features]
+default = ["juego"]
+# The interpreter, which runs the original program (without it, only the port).
+juego = ["neogeo-hw/interprete"]

@@ -1,0 +1,186 @@
+# Builds the game for PC (Linux, Windows and macOS, x86-64 and ARM64) and Android,
+# and runs the tests that do not need the ROM. The comparison with the original
+# (tools/sandbox/vsuite.sh) needs it and is run locally: see docs/CONTRIBUTING.md.
+#
+# It is started by hand (Actions > ci > Run workflow). With a version, it also
+# publishes a release with everything that has been built.
+name: ci
+run-name: ${{ inputs.version != '' && format('Release {0}', inputs.version) || 'Build' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 1.0 (empty: build without publishing)"
+        type: string
+      description:
+        description: "Description of the release"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Stops at the start, not after building everything, if it cannot be published.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - id: check
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${VERSION#v}
+          if [ -n "$version" ]; then
+            if ! [[ $version =~ ^[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::the version must be like 1.0 or 1.0-beta1"
+              exit 1
+            fi
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+              echo "::error::v$version already exists"
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  pc:
+    name: ${{ matrix.name }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu available: the executable needs its glibc or newer.
+          - { name: linux-x86_64, os: ubuntu-22.04 }
+          - { name: linux-arm64, os: ubuntu-22.04-arm }
+          - { name: windows-x86_64, os: windows-latest }
+          - { name: windows-arm64, os: windows-11-arm }
+          - { name: macos-x86_64, os: macos-15-intel }
+          - { name: macos-arm64, os: macos-latest }
+    defaults:
+      run:
+        shell: bash
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -vV
+      # SDL2 only includes the video and audio systems whose headers it finds; it
+      # loads their libraries when it starts, so none is required to run.
+      - name: SDL2 dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake pkg-config libasound2-dev libpulse-dev \
+            libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxfixes-dev libxi-dev libxss-dev libwayland-dev wayland-protocols \
+            libxkbcommon-dev libdecor-0-dev libegl1-mesa-dev libgl1-mesa-dev \
+            libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+      - name: Build
+        run: cargo build --release --locked -p mslug-sdl --features static-sdl
+      - name: Test
+        run: >
+          cargo test --release --locked --features mslug-sdl/static-sdl
+          -p mslug-sdl -p neogeo-hw -p mslug-game -p mslug-bridge -p mslug-core
+          -p mslug-sound -p mslug-video
+      - name: Rest of the workspace
+        if: matrix.name == 'linux-x86_64'
+        run: cargo build --release --locked --workspace --features mslug-sdl/static-sdl
+      - name: Package
+        run: |
+          dir=dist/metal-slug-${{ matrix.name }}
+          mkdir -p "$dir/licenses"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/mslug-sdl.exe "$dir/"
+          else
+            cp target/release/mslug-sdl "$dir/"
+          fi
+          cp README.md THIRD_PARTY.md LICENSE-MIT LICENSE-APACHE "$dir/"
+          cp licenses/* crates/mslug-sdl/assets/OFL-*.txt "$dir/licenses/"
+          # The artifact is a zip, which loses the execution permission.
+          if [ "$RUNNER_OS" != Windows ]; then
+            tar -C dist -czf "$dir.tar.gz" "$(basename "$dir")"
+            rm -r "$dir"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: metal-slug-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  android:
+    name: android
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Rust and cargo-ndk
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          rustup default stable
+          cargo install cargo-ndk --locked
+      # Without the secret, Gradle creates a new key in each run.
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p ~/.android
+            printf %s "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          fi
+      - name: Build
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then export ORG_GRADLE_PROJECT_appVersion="$VERSION"; fi
+          ./build.sh android --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: metal-slug-android
+          path: ejecutables/android/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: [version, pc, android]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+      - name: Publish
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          DESCRIPTION: ${{ inputs.description }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir files
+          mv built/*/*.tar.gz files/
+          for dir in built/metal-slug-windows-*; do
+            name=$(basename "$dir")
+            (cd "$dir" && zip -qr "$OLDPWD/files/$name.zip" "$name")
+          done
+          for apk in built/metal-slug-android/app-*-release.apk; do
+            abi=$(basename "$apk" -release.apk)
+            mv "$apk" "files/metal-slug-android-${abi#app-}.apk"
+          done
+          ls -l files
+          gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Metal Slug $VERSION" --notes "$DESCRIPTION"

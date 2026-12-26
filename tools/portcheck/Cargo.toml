@@ -1,0 +1,16 @@
+[package]
+name = "portcheck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Outside the workspace: built separately (see README.md).
+[workspace]
+
+[dependencies]
+neogeo-hw = { path = "../../crates/neogeo-hw" }
+mslug-code = { path = "../../crates/mslug-code" }
+mslug-bridge = { path = "../../crates/bridge" }
+
+[profile.release]
+debug = false

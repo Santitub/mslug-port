@@ -1,0 +1,19 @@
+[package]
+name = "mslug-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Santitub"]
+description = "Metal Slug: bridge between the hand-written port (mslug-game) and the original routines"
+
+[dependencies]
+neogeo-hw = { path = "../neogeo-hw" }
+mslug-live = { path = "../live" }
+mslug-game = { path = "../game" }
+flate2 = "1"
+
+[features]
+default = ["interprete"]
+# Runs original code with the interpreter (unported routines of the keep-going
+# mode and tools that compare against the ROM).
+interprete = ["neogeo-hw/interprete"]

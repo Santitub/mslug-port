@@ -1,0 +1,10 @@
+# Shortcuts: `cargo pc [--release]` builds the game for PC and
+# `cargo android [--release]` the native library and the APK (build.sh).
+[alias]
+pc = "build -p mslug-sdl"
+android = "run -q -p xtask -- android"
+
+# CMake 4 rejects the minimum version that the SDL2 of sdl2-sys declares (it is
+# only compiled with the feature static-sdl).
+[env]
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"

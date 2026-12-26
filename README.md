@@ -64,8 +64,7 @@ else: the game's program as source code that can be read and changed.
 
 The sound chip (YM2610) is still emulated.
 
-This port was made with the help of AI (Claude), directed and tested by Santitub. It
-does not have to be taken on trust: the comparison with the original can be
+None of this has to be taken on trust: the comparison with the original can be
 [run by anyone](#reproducing-the-verification-from-scratch) with the ROM.
 
 ## How it works

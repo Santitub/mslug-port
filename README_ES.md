@@ -68,8 +68,7 @@ programa del juego como código fuente que se puede leer y cambiar.
 
 El chip de sonido (YM2610) sigue emulado.
 
-El port se ha hecho con ayuda de IA (Claude), dirigido y probado por Santitub. No hace
-falta fiarse: cualquiera que tenga la ROM puede
+No hace falta fiarse: cualquiera que tenga la ROM puede
 [repetir la comparación con el original](README.md#reproducing-the-verification-from-scratch).
 
 ## Más información

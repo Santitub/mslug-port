@@ -33,6 +33,10 @@ Neo Geo (`neogeo.zip`). Por favor, no preguntes dónde bajarlos.
 3. **Carga los dos archivos** con `CARGAR BIOS` y `CARGAR ROM` (en PC también puedes
    arrastrarlos a la ventana) y elige `JUGAR`. Se recuerdan para la próxima vez.
 
+Cuando sale una versión nueva, el programa avisa al abrirlo y aparece `ACTUALIZAR` en
+el menú. Se puede desactivar en los ajustes. Para comprobar una descarga a mano, cada
+release lleva el SHA-256 de sus archivos en `SHA256SUMS.txt`.
+
 Teclas: flechas, Z disparo, X salto, C granada, 5 moneda, Enter start, Esc menú. Los
 mandos funcionan al conectarlos; con F1 se cambian los controles.
 

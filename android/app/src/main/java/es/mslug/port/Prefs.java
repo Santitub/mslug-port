@@ -77,6 +77,8 @@ public final class Prefs {
     public int skin() { return sp.getInt("skin", 0); }
     /** Record online games. */
     public boolean recordNet() { return sp.getBoolean("record_net", false); }
+    /** Look for a new version on opening. */
+    public boolean updates() { return sp.getBoolean("updates", true); }
     /** Language of the menus: auto, es, en. */
     public String lang() { return sp.getString("lang", "auto"); }
     /** Layout of the touch controls ({@code null} = the default one). */

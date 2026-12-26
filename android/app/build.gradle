@@ -11,12 +11,15 @@ android {
         minSdk 26
         targetSdk 35
         versionCode 1
-        versionName project.findProperty('appVersion') ?: '0.1'
+        versionName project.findProperty('appVersion') ?: 'dev'
         // With -PdebugMenu, the debug app: separate from the normal one
         // (another identifier and name), with the DEBUG tab in the settings.
         def debugMenu = project.hasProperty('debugMenu')
         buildConfigField 'boolean', 'DEBUG_MENU', "${debugMenu}"
-        manifestPlaceholders = [appName: debugMenu ? 'Metal Slug DEBUG' : '@string/app_name']
+        // -PupdateUrl=http://... is for testing the updates with a server of one's own.
+        def updateUrl = project.findProperty('updateUrl') ?: 'https://api.github.com/repos/Santitub/mslug-port/releases/latest'
+        buildConfigField 'String', 'UPDATE_URL', "\"${updateUrl}\""
+        manifestPlaceholders = [appName: debugMenu ? 'Metal Slug DEBUG' : '@string/app_name', cleartext: updateUrl.startsWith('http:')]
         if (debugMenu) applicationIdSuffix '.depuracion'
     }
 

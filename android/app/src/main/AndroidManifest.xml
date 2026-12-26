@@ -8,6 +8,8 @@
     <!-- Multiplayer on the local network (rooms and game). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Updates (Updater): Android asks before installing. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Wi-Fi without power saving during an online game. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -18,7 +20,10 @@
         android:theme="@style/AppTheme"
         android:isGame="true"
         android:appCategory="game"
+        android:usesCleartextTraffic="${cleartext}"
         android:extractNativeLibs="true">
+
+        <receiver android:name=".Updater$Result" android:exported="false" />
 
         <activity
             android:name=".MainActivity"

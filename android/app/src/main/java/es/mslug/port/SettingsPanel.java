@@ -39,7 +39,7 @@ public final class SettingsPanel extends LinearLayout {
             R_LIVES = 6, R_DIFFICULTY = 7, R_WEAPON = 8, R_PLAYER2 = 9, R_INF_LIVES = 10, R_INF_BOMBS = 11,
             R_INF_AMMO = 12, R_INVINCIBLE = 13, R_ORIGINAL = 14, R_TOUCH = 15, R_OPACITY = 16, R_SIZE = 17,
             R_VIBRATE = 18, R_EDIT = 19, R_PAD1 = 20, R_PAD2 = 21, R_BEZEL = 22, R_LANG = 23, R_SKIN = 24,
-            R_QUALITY = 25, R_REGION = 26, R_RECORD_NET = 27,
+            R_QUALITY = 25, R_REGION = 26, R_RECORD_NET = 27, R_UPDATES = 35, R_CHECK = 36,
             // DEBUG tab (DebugOpts).
             R_BOOT = 28, R_TIME = 29, R_PANEL = 30, R_WHAT = 31, R_PLACE = 32, R_FORCE = 33, R_RECORD = 34;
 
@@ -55,8 +55,8 @@ public final class SettingsPanel extends LinearLayout {
 
     private static String tabText(int t) {
         switch (t) {
-            case 0: return L.t("Cómo se ve el juego: filtros que imitan una pantalla de tubo, la proporción del píxel de la Neo Geo, un marco para las franjas negras y el idioma de los menús.",
-                    "How the game looks: filters that imitate a CRT screen, the Neo Geo pixel aspect ratio, a frame for the black bars and the language of the menus.");
+            case 0: return L.t("Cómo se ve el juego: filtros que imitan una pantalla de tubo, la proporción del píxel de la Neo Geo, un marco para las franjas negras, el idioma de los menús y las actualizaciones.",
+                    "How the game looks: filters that imitate a CRT screen, the Neo Geo pixel aspect ratio, a frame for the black bars, the language of the menus and the updates.");
             case 1: return L.t("Volumen del juego (música, voces y efectos salen mezclados del chip de sonido de la Neo Geo).",
                     "Game volume (music, voices and effects come already mixed from the Neo Geo sound chip).");
             case 2: return L.t("Velocidad del juego, región de la BIOS, vidas, dificultad, arma inicial y trucos.", "Game speed, BIOS region, lives, difficulty, starting weapon and cheats.");
@@ -82,12 +82,13 @@ public final class SettingsPanel extends LinearLayout {
             case 11: return L.t("TIEMPO", "TIME");
             case 12: return L.t("FORZAR EN LA PARTIDA", "FORCE IN THE GAME");
             case 13: return L.t("GRABACIONES", "RECORDINGS");
+            case 14: return L.t("ACTUALIZACIONES", "UPDATES");
             default: return L.t("IDIOMA", "LANGUAGE");
         }
     }
 
     private static final int[][] ITEMS = {
-            {-1, R_FILTER, R_QUALITY, R_ASPECT, R_BEZEL, R_SKIN, -8, R_LANG},
+            {-1, R_FILTER, R_QUALITY, R_ASPECT, R_BEZEL, R_SKIN, -8, R_LANG, -15, R_UPDATES, R_CHECK},
             {-2, R_VOLUME, R_MUTE},
             {-3, R_SPEED, -9, R_REGION, -4, R_LIVES, R_DIFFICULTY, R_WEAPON, R_PLAYER2, -5, R_INF_LIVES, R_INF_BOMBS, R_INF_AMMO, R_INVINCIBLE, R_ORIGINAL, -10, R_RECORD_NET},
             {-6, R_TOUCH, R_OPACITY, R_SIZE, R_VIBRATE, R_EDIT, -7, R_PAD1, R_PAD2},
@@ -331,7 +332,7 @@ public final class SettingsPanel extends LinearLayout {
 
     /** The settings of the game cannot be changed once it has started. */
     private boolean locked(int r) {
-        return playing && (r >= R_SPEED && r <= R_ORIGINAL || r == R_REGION || r == R_RECORD_NET);
+        return playing && (r >= R_SPEED && r <= R_ORIGINAL || r == R_REGION || r == R_RECORD_NET || r == R_CHECK);
     }
 
     /** Quality can only be set with the tube with a frame. */
@@ -376,6 +377,7 @@ public final class SettingsPanel extends LinearLayout {
             case R_ORIGINAL:
             case R_EDIT:
             case R_FORCE:
+            case R_CHECK:
                 return K_BUTTON;
             case R_PAD1:
             case R_PAD2:
@@ -418,6 +420,8 @@ public final class SettingsPanel extends LinearLayout {
             case R_PAD1: return L.t("Jugador 1", "Player 1");
             case R_PAD2: return L.t("Jugador 2", "Player 2");
             case R_RECORD_NET: return L.t("Grabar las partidas", "Record the matches");
+            case R_UPDATES: return L.t("Buscar al abrir", "Check on opening");
+            case R_CHECK: return L.t("Buscar ahora", "Check now");
             case R_BOOT: return L.t("Arrancar en", "Start in");
             case R_TIME: return L.t("Velocidad del tiempo", "Time speed");
             case R_PANEL: return L.t("Panel de datos", "Data panel");
@@ -479,6 +483,7 @@ public final class SettingsPanel extends LinearLayout {
             case R_PAD1: return pad(0);
             case R_PAD2: return pad(1);
             case R_RECORD_NET: return yes(prefs.recordNet());
+            case R_UPDATES: return yes(prefs.updates());
             case R_BOOT: return DebugOpts.names(0)[DebugOpts.boot];
             case R_TIME: return DebugOpts.speedName(DebugOpts.speed);
             case R_PANEL: return yes(DebugOpts.panel);
@@ -540,6 +545,8 @@ public final class SettingsPanel extends LinearLayout {
             case R_VIBRATE: return L.t("Una vibración corta al pulsar un botón táctil.", "A short vibration when you press a touch button.");
             case R_EDIT: return L.t("Arrastra cada control a donde quieras; pellízcalo o usa la barra para cambiar su tamaño.", "Drag each control wherever you want; pinch it or use the bar to change its size.");
             case R_RECORD_NET: return L.t("Guarda cada partida en red (los mandos de los dos, no vídeo) en Descargas/Metal Slug. Se vuelve a ver en el PC: mslug-sdl --replay FICHERO.", "Saves each network match (both players' inputs, not video) in Downloads/Metal Slug. Watch it again on a PC: mslug-sdl --replay FILE.");
+            case R_UPDATES: return L.t("Al abrir la app mira en GitHub si ha salido una versión nueva. Si la hay, avisa y aparece ACTUALIZAR en el menú principal: la descarga y Android pide permiso para instalarla.", "On opening, the app looks on GitHub for a new version. If there is one, it says so and UPDATE appears in the main menu: it downloads it and Android asks for permission to install it.");
+            case R_CHECK: return L.t("Mira ahora si ha salido una versión nueva.", "Looks for a new version now.") + (Updater.status.isEmpty() ? "" : "\n" + Updater.status);
             case R_BOOT: return L.t("En qué modo arranca la máquina la próxima vez: al JUGAR o con REINICIAR en la pausa. En el modo test, los botones A, B, C y D son los del mando (el D está en la barra de arriba). Sólo «Juego» y el modo test guardan récords y ajustes.", "The mode the machine starts in next time: when you PLAY or RESTART from the pause menu. In test mode, A, B, C and D are the gamepad buttons (D is in the top bar). Only “Game” and test mode save scores and settings.");
             case R_TIME: return L.t("A qué velocidad va el tiempo del juego. Si no es x1, no suena.", "How fast game time goes. Without sound unless it is x1.");
             case R_PANEL: return L.t("Datos sobre la partida: frame, velocidad, lo que tarda en emularse, rutina en curso y rutinas sin portar.", "Data about the game: frame, speed, emulation time, current routine and routines not ported.");
@@ -618,6 +625,8 @@ public final class SettingsPanel extends LinearLayout {
                 break;
             case R_TOUCH: prefs.put("controls", !prefs.showControls()); break;
             case R_RECORD_NET: prefs.put("record_net", !prefs.recordNet()); break;
+            case R_UPDATES: prefs.put("updates", !prefs.updates()); break;
+            case R_CHECK: break;
             case R_BOOT: DebugOpts.boot = turn(0, DebugOpts.boot, d); break;
             case R_TIME: DebugOpts.speed = turn(3, DebugOpts.speed, d); break;
             case R_PANEL: DebugOpts.panel = !DebugOpts.panel; break;

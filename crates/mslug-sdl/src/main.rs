@@ -42,6 +42,7 @@ mod preview;
 mod solo;
 mod takes;
 mod ui;
+mod update;
 
 use anyhow::{Context, Result};
 use clap::Parser;
@@ -679,6 +680,16 @@ fn main() -> Result<()> {
     let mut net_end: Option<Option<String>> = None;
     let mut net_quick = false;
     let mut own_takes = takes::Takes::new(&cfg_path);
+    update::clean();
+    let mut updater = update::Updater::default();
+    // How the last search went (for the settings) and whether the player asked
+    // for it.
+    let (mut update_info, mut update_asked) = (String::new(), false);
+    // Updated executable to open on closing this one.
+    let mut reopen: Option<PathBuf> = None;
+    if start_menu && prefs.updates && update::available() && !solo::ON {
+        updater.check();
+    }
     // Recording of the online game.
     let mut net_take: Option<takes::Take> = None;
     macro_rules! end_net_take {
@@ -808,6 +819,8 @@ fn main() -> Result<()> {
                 bezel: prefs.bezel,
                 skin: prefs.skin,
                 record_net: prefs.record_net,
+                updates: prefs.updates,
+                update_info: update_info.clone(),
                 debug: dbg.opts,
                 can_force: can_force!(),
                 takes: if debug::ON { own_takes.view(replay.is_some() || recorder.is_some()) } else { Default::default() },
@@ -1008,6 +1021,27 @@ fn main() -> Result<()> {
                     prefs.record_net ^= true;
                     prefs.store(&prefs_path);
                 }
+                Some(Cmd::Updates) => {
+                    prefs.updates ^= true;
+                    prefs.store(&prefs_path);
+                }
+                Some(Cmd::CheckUpdate) if !update::available() => {
+                    update_info = tr("Esta copia no es de una release: no se actualiza.", "This copy is not from a release: it does not update.").into();
+                }
+                Some(Cmd::CheckUpdate) => {
+                    if !updater.busy() {
+                        update_info = tr("Buscando…", "Looking…").into();
+                    }
+                    update_asked = true;
+                    updater.check();
+                }
+                Some(Cmd::Update) => {
+                    if !updater.busy() {
+                        launcher.note(tr("Descargando la actualización…", "Downloading the update…"));
+                    }
+                    update_asked = true;
+                    updater.install();
+                }
                 Some(Cmd::Speed) => {
                     prefs.fluid ^= true;
                     prog.set_cpu_speed(if prefs.fluid { FLUID_CPU } else { 1 });
@@ -1194,6 +1228,43 @@ fn main() -> Result<()> {
                 rom_ok = false;
                 preview = preview::Preview::NoRom;
                 launcher.file_loaded(slot);
+            }
+        }
+
+        if let Some(ev) = updater.poll() {
+            use update::Event as Ev;
+            // On its own, it only speaks up if there is something to say.
+            let quiet = !update_asked && matches!(ev, Ev::Current | Ev::NotYet(_));
+            let going = matches!(ev, Ev::Progress(_));
+            update_info = match ev {
+                Ev::Offline => tr("Sin conexión a internet: no se han podido buscar actualizaciones.", "No internet connection: could not look for updates.").to_string(),
+                Ev::Current => trf!("Tienes la última versión, la {}.", "You have the latest version, {}.", VERSION),
+                Ev::NotYet(v) => trf!("Ha salido la versión {v}, pero todavía no está para este sistema.", "Version {v} is out, but not for this system yet."),
+                Ev::Found(r) => {
+                    launcher.update_found(&r.version);
+                    trf!("Hay una versión nueva, la {}: elige ACTUALIZAR en el menú principal.", "There is a new version, {}: choose UPDATE in the main menu.", r.version)
+                }
+                Ev::Progress(p) => trf!("Descargando la actualización… {p} %", "Downloading the update… {p} %"),
+                Ev::Installed(exe) => {
+                    // A game in progress is not cut short.
+                    if !launcher.in_game && netm.is_none() {
+                        reopen = Some(exe);
+                        break 'main;
+                    }
+                    tr("Actualización instalada: se usará la próxima vez que abras el programa.", "Update installed: it will be used the next time you open the program.").to_string()
+                }
+                Ev::Failed(e) => {
+                    eprintln!("update: {e}");
+                    trf!("No se ha podido actualizar: {e}", "Could not update: {e}")
+                }
+            };
+            if going {
+                launcher.progress(update_info.clone());
+            } else if !quiet {
+                launcher.note(update_info.clone());
+            }
+            if !updater.busy() {
+                update_asked = false;
             }
         }
 
@@ -1688,6 +1759,9 @@ fn main() -> Result<()> {
     eprint!("{}", mslug_bridge::compare::report());
     if report {
         eprint!("{}", mslug_bridge::keep_going_report(prog.unported.hits(), prog.native, cli.keep_top));
+    }
+    if let Some(exe) = reopen {
+        update::restart(&exe);
     }
     Ok(())
 }

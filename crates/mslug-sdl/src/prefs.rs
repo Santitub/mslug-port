@@ -60,9 +60,9 @@ pub struct Prefs {
     pub quality: Quality,
     /// Pixels with the original aspect (45:44) instead of square.
     pub original_aspect: bool,
-    /// ROM chosen on the start screen (if `--rom` is not given).
+    /// ROM chosen on the start screen.
     pub rom: Option<PathBuf>,
-    /// Zip with the Neo Geo BIOSes (if `--bios` is not given).
+    /// Zip with the Neo Geo BIOSes.
     pub bios: Option<PathBuf>,
     /// Master volume, from 0 to 100.
     pub volume: u8,
@@ -81,6 +81,8 @@ pub struct Prefs {
     pub skin: Style,
     /// Record online games.
     pub record_net: bool,
+    /// Look for a new version on opening.
+    pub updates: bool,
 }
 
 impl Default for Prefs {
@@ -102,6 +104,7 @@ impl Default for Prefs {
             bezel: Bezel::default(),
             skin: Style::default(),
             record_net: false,
+            updates: true,
         }
     }
 }
@@ -167,6 +170,7 @@ impl Prefs {
                     "bezel" => Bezel::from_id(v).map(|b| p.bezel = b).is_some(),
                     "skin" => Style::from_key(v).map(|k| p.skin = k).is_some(),
                     "record_net" => set(&mut p.record_net),
+                    "updates" => set(&mut p.updates),
                     "bios" => {
                         p.bios = (!v.is_empty()).then(|| PathBuf::from(v));
                         true
@@ -218,6 +222,7 @@ impl Prefs {
         s += &format!("bezel = {}\n", self.bezel.id());
         s += &format!("skin = {}\n", self.skin.key());
         s += &format!("record_net = {}\n", b(self.record_net));
+        s += &format!("updates = {}\n", b(self.updates));
         if let Some(r) = &self.rom {
             s += &format!("rom = {}\n", r.display());
         }
@@ -261,6 +266,7 @@ mod tests {
             bezel: Bezel::Plate,
             skin: Style::Christmas,
             record_net: true,
+            updates: false,
         };
         let f = std::env::temp_dir().join(format!("mslug-prefs-test-{}.cfg", std::process::id()));
         p.save(&f).unwrap();

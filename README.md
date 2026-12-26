@@ -32,6 +32,10 @@ Neo Geo BIOS (`neogeo.zip`). Please do not ask where to download them.
 3. **Load the two files** with `LOAD BIOS` and `LOAD ROM` (on PC you can also drop
    them on the window) and choose `PLAY`. They are remembered.
 
+When a new version comes out, the program says so on opening and `UPDATE` appears in
+the menu. It can be turned off in the settings. To check a download by hand, each
+release has the SHA-256 of its files in `SHA256SUMS.txt`.
+
 Keys: arrows, Z shoot, X jump, C grenade, 5 coin, Enter start, Esc menu. Gamepads
 work when connected; F1 changes the controls.
 
@@ -156,7 +160,7 @@ switching off and on; it is not available while recording or replaying.
 The settings have tabs (Q/E, PgUp/PgDn or LB/RB):
 
 - **Screen**: CRT filters, original 45:44 pixel aspect, what to draw on the
-  black bars, full screen and language. The filter has a preview: the game's
+  black bars, full screen, language and updates. The filter has a preview: the game's
   "HOW TO PLAY" seen through it, recorded once from your ROM (`tutorial.clip`,
   next to `input.cfg`).
 - **Sound**: volume and mute.
@@ -171,6 +175,16 @@ replaying, `--auto-coin` and `--shot-at`).
 
 The menus are in Spanish and English: the language comes from the system and is
 changed in the settings (`mslug_core::lang`).
+
+### Updates
+
+On opening, the program asks GitHub for the latest release of this repository;
+pre-releases do not count and nothing else is sent. If it is newer, `UPDATE`
+downloads the package of the system, checks it against `SHA256SUMS.txt`, checks
+that the new executable starts, puts it in place of the old one and opens it
+again. On Android, the system asks before installing the APK. Without internet
+there is only a notice. Executables built at home have no version and do not
+update. Code: `mslug-sdl/src/update.rs` and `Updater.java`.
 
 ### Scores and memory card
 
@@ -265,12 +279,13 @@ On GitHub, `.github/workflows/ci.yml` builds and tests the game on Linux, Window
 and macOS (x86-64 and ARM64) and builds the Android APKs. It is started by hand:
 Actions > ci > Run workflow. With a version it also publishes a release with that
 number and the description; without one, the results are only the artifacts of the
-run. They need nothing installed (SDL2 is inside). GitHub's macOS machines are
+run. A version with a dash (`1.1-beta1`) is published as a pre-release, which nobody
+is offered as an update. The release includes `SHA256SUMS.txt`, needed to update. They need nothing installed (SDL2 is inside). GitHub's macOS machines are
 often full: the release does not wait for them, and its macOS files are added when
 they are ready. If all the attempts fail, "Re-run failed jobs" tries again.
 
 Each run signs the APKs with a new key, so Android does not update one with
-another. To always use the same one, save a debug keystore in the repository
+another (`UPDATE` in the app does not work either). To always use the same one, save a debug keystore in the repository
 secret `ANDROID_KEYSTORE` (`base64 -w0 ~/.android/debug.keystore`).
 
 ### Android

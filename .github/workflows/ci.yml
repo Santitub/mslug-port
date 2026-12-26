@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, such as 1.0 (empty: build without publishing)"
+        description: "Version, such as 1.0; with a dash (1.1-beta1), a pre-release (empty: build without publishing)"
         type: string
       description:
         description: "Description of the release"
@@ -199,8 +199,12 @@ jobs:
             abi=$(basename "$apk" -release.apk)
             mv "$apk" "files/metal-slug-android-${abi#app-}.apk"
           done
-          ls -l files
-          gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" \
+          (cd files && sha256sum -- * > ../SHA256SUMS.txt)
+          mv SHA256SUMS.txt files/
+          cat files/SHA256SUMS.txt
+          # The program does not update to a pre-release.
+          case $VERSION in *-*) kind=(--prerelease) ;; *) kind=() ;; esac
+          gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" "${kind[@]}" \
             --target "$GITHUB_SHA" --title "Metal Slug $VERSION" --notes "$DESCRIPTION"
 
   # Adds macOS to the release when it is ready.
@@ -221,4 +225,11 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v$VERSION" built/*.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt
+          sed -i '/ metal-slug-macos-/d' SHA256SUMS.txt
+          (cd built && sha256sum -- *.tar.gz) >> SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          # The list last: the program needs it to update.
+          gh release upload "v$VERSION" built/*.tar.gz --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "v$VERSION" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber

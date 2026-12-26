@@ -30,16 +30,16 @@ import java.util.zip.ZipFile;
 /**
  * Main menu with the look of the PC launcher: desert landscape at sunset, steel
  * side plate with the title and the options (PLAY, LOAD BIOS, LOAD ROM,
- * SETTINGS, MULTIPLAYER, HIGH SCORES, CREDITS, EXIT), the chosen page on the
+ * SETTINGS, MULTIPLAYER, HIGH SCORES, CREDITS, UPDATE if there is one, QUIT), the chosen page on the
  * right and a strip at the bottom with the BIOS, the ROM, the pad and the
  * version. On narrow screens the menu is a drawer that comes out from the left.
  */
-public final class MainActivity extends Activity implements SettingsPanel.Host {
+public final class MainActivity extends Activity implements SettingsPanel.Host, Updater.Listener {
     private static final int PICK_ROM = 1, PICK_BIOS = 2;
     private static final String ROM_NAME = "mslug.zip", BIOS_NAME = "neogeo.zip";
 
     private static final int P_HOME = 0, P_SETTINGS = 1, P_MULTI = 2, P_CREDITS = 3, P_SCORES = 4;
-    private static final int E_PLAY = 0, E_BIOS = 1, E_ROM = 2, E_SETTINGS = 3, E_MULTI = 4, E_SCORES = 5, E_CREDITS = 6, E_QUIT = 7, ENTRIES = 8;
+    private static final int E_PLAY = 0, E_BIOS = 1, E_ROM = 2, E_SETTINGS = 3, E_MULTI = 4, E_SCORES = 5, E_CREDITS = 6, E_UPDATE = 7, E_QUIT = 8, ENTRIES = 9;
 
     private static String entryName(int e) {
         switch (e) {
@@ -50,6 +50,7 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
             case E_MULTI: return L.t("MULTIJUGADOR", "MULTIPLAYER");
             case E_SCORES: return L.t("RÉCORDS", "HIGH SCORES");
             case E_CREDITS: return L.t("CRÉDITOS", "CREDITS");
+            case E_UPDATE: return L.t("ACTUALIZAR", "UPDATE") + (Updater.found == null ? "" : " · v" + Updater.found);
             default: return L.t("SALIR", "QUIT");
         }
     }
@@ -78,6 +79,23 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
         L.apply(prefs);
         setContentView(build());
         showPage(P_HOME);
+        Updater.listener = this;
+        if (prefs.updates()) Updater.checkOnce();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (Updater.listener == this) Updater.listener = null;
+    }
+
+    /** News of the updates: notice, option in the menu and help in the settings. */
+    @Override
+    public void updated(boolean tell) {
+        Ui.Entry e = entries.get(E_UPDATE);
+        if (Updater.found != null && e.getVisibility() != View.VISIBLE) rebuild(page);
+        else if (settings != null) settings.refresh();
+        if (tell) note(Updater.status);
     }
 
     @Override
@@ -259,6 +277,8 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
             L.apply(prefs);
             rebuild(P_SETTINGS);
             settings.reveal(SettingsPanel.R_LANG);
+        } else if (row == SettingsPanel.R_CHECK) {
+            Updater.check(true);
         }
     }
 
@@ -370,7 +390,7 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
         list.setOrientation(LinearLayout.VERTICAL);
         in.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         list.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
-            int eh = Math.max(px(24), Math.min(px(46), (bt - t) / ENTRIES - px(2)));
+            int eh = Math.max(px(24), Math.min(px(46), (bt - t) / (Updater.found == null ? ENTRIES - 1 : ENTRIES) - px(2)));
             for (Ui.Entry e : entries) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) e.getLayoutParams();
                 if (lp.height != eh) {
@@ -390,6 +410,7 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
             });
             LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(34));
             ep.bottomMargin = px(2);
+            if (k == E_UPDATE && Updater.found == null) e.setVisibility(View.GONE);
             list.addView(e, ep);
             entries.add(e);
         }
@@ -447,6 +468,9 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
                 break;
             case E_CREDITS:
                 showPage(P_CREDITS);
+                break;
+            case E_UPDATE:
+                Updater.install(this);
                 break;
             case E_QUIT:
                 finishAndRemoveTask();
@@ -897,7 +921,7 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
         stripItem(row, "ROM", r != null ? r.getName() + " · " + mb(r) : L.t("No encontrado", "Not found"), r != null ? Ui.OK : Ui.ACCENT);
         stripItem(row, L.t("MANDO", "PAD"), pads.isEmpty() ? L.t("Táctil", "Touch") : pads.size() == 1 ? pads.get(0) : pads.get(0) + " · " + pads.get(1), pads.isEmpty() ? Ui.HINT : Ui.OK);
         // KHAKI and not HINT: hardly readable on the dark strip.
-        TextView ver = Ui.text(this, "v" + BuildConfig.VERSION_NAME + " · Android", 13, Ui.KHAKI, Ui.regular());
+        TextView ver = Ui.text(this, (BuildConfig.VERSION_NAME.equals("dev") ? "" : "v") + BuildConfig.VERSION_NAME + " · Android", 13, Ui.KHAKI, Ui.regular());
         ver.setPadding(px(12), 0, 0, 0);
         row.addView(ver);
     }
@@ -933,13 +957,17 @@ public final class MainActivity extends Activity implements SettingsPanel.Host {
 
     /** Notice at the bottom right (6 s), with a hazard strip on the left. */
     private void note(String msg) {
+        boolean shown = note.getVisibility() == View.VISIBLE && note.getTranslationX() == 0;
         note.removeCallbacks(hideNote);
         note.setText(msg);
         note.animate().cancel();
         note.setVisibility(View.VISIBLE);
         note.setAlpha(1f);
-        note.setTranslationX(px(60));
-        note.animate().translationX(0).setDuration(250);
+        // Already in view (a download in progress): only the text changes.
+        if (!shown) {
+            note.setTranslationX(px(60));
+            note.animate().translationX(0).setDuration(250);
+        }
         note.postDelayed(hideNote, 6000);
     }
 

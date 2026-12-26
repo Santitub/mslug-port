@@ -84,6 +84,9 @@ pub struct State {
     pub skin: SkinStyle,
     /// Record online games.
     pub record_net: bool,
+    /// Look for a new version on opening, and how the last search went.
+    pub updates: bool,
+    pub update_info: String,
     /// `DEBUG` tab (debug build).
     pub debug: Opts,
     /// There is a game in which to force things.
@@ -163,6 +166,12 @@ pub enum Cmd {
     Skin(SkinStyle),
     /// Record online games or not.
     RecordNet,
+    /// Look for a new version on opening or not.
+    Updates,
+    /// Look for a new version now.
+    CheckUpdate,
+    /// Install the one found.
+    Update,
     /// Settings of the `DEBUG` tab.
     Debug(Opts),
     /// Force in the game what is chosen in `DEBUG`.
@@ -204,6 +213,8 @@ enum Entry {
     Scores,
     Credits,
     MainMenu,
+    /// Install the new version found.
+    Update,
     Quit,
     /// Leave the online game.
     Leave,
@@ -238,7 +249,7 @@ fn tab_label(t: Tab) -> &'static str {
 
 fn tab_help(t: Tab) -> &'static str {
     match t {
-        Tab::Display => tr("Cómo se ve el juego: filtros que imitan una pantalla de tubo, la proporción del píxel de la Neo Geo, un marco para las franjas negras, la pantalla completa y el idioma de los menús.", "How the game looks: filters that imitate a CRT screen, the Neo Geo pixel aspect ratio, a frame for the black bars, full screen and the language of the menus."),
+        Tab::Display => tr("Cómo se ve el juego: filtros que imitan una pantalla de tubo, la proporción del píxel de la Neo Geo, un marco para las franjas negras, la pantalla completa, el idioma de los menús y las actualizaciones.", "How the game looks: filters that imitate a CRT screen, the Neo Geo pixel aspect ratio, a frame for the black bars, full screen, the language of the menus and the updates."),
         Tab::Sound => tr("Volumen del juego (música, voces y efectos salen mezclados del chip de sonido de la Neo Geo).", "Game volume (music, voices and effects come already mixed from the Neo Geo sound chip)."),
         Tab::Game => tr("Velocidad del juego, región de la BIOS, vidas, dificultad, arma inicial y trucos. Los ajustes de partida y los trucos sólo funcionan con el port (arranca sin --original).", "Game speed, BIOS region, lives, difficulty, starting weapon and cheats. Game settings and cheats only work with the port (start without --original)."),
         Tab::Controls => tr("Teclas y botones de cada jugador, y los mandos conectados.", "Keys and buttons for each player, and the connected gamepads."),
@@ -267,6 +278,8 @@ enum Row {
     Invincible,
     Original,
     RecordNet,
+    Updates,
+    CheckUpdate,
     Speed,
     Region,
     Controls,
@@ -305,6 +318,9 @@ fn items(t: Tab, tweaks_on: bool) -> Vec<Item> {
             R(Row::Fullscreen),
             S(tr("IDIOMA", "LANGUAGE")),
             R(Row::Language),
+            S(tr("ACTUALIZACIONES", "UPDATES")),
+            R(Row::Updates),
+            R(Row::CheckUpdate),
         ],
         Tab::Sound => vec![S(tr("VOLUMEN", "VOLUME")), R(Row::Volume), R(Row::Mute)],
         Tab::Game => vec![
@@ -358,7 +374,7 @@ enum Kind {
 
 fn kind(r: Row) -> Kind {
     match r {
-        Row::Original | Row::Controls | Row::Force | Row::Record | Row::PlayTake | Row::StopTake => Kind::Button,
+        Row::Original | Row::Controls | Row::CheckUpdate | Row::Force | Row::Record | Row::PlayTake | Row::StopTake => Kind::Button,
         Row::Pad1 | Row::Pad2 => Kind::Field,
         Row::Volume => Kind::Slider,
         _ => Kind::Value,
@@ -392,6 +408,8 @@ fn row_label(r: Row) -> &'static str {
         Row::Volume => tr("Volumen general", "Master volume"),
         Row::Mute => tr("Silenciar", "Mute"),
         Row::RecordNet => tr("Grabar las partidas", "Record the matches"),
+        Row::Updates => tr("Buscar al abrir", "Check on opening"),
+        Row::CheckUpdate => tr("Buscar ahora", "Check now"),
         Row::Lives => tr("Vidas al empezar", "Starting lives"),
         Row::Difficulty => tr("Dificultad", "Difficulty"),
         Row::Weapon => tr("Arma al empezar", "Starting weapon"),
@@ -474,6 +492,7 @@ fn row_value(r: Row, s: &State, pads: &[String]) -> String {
         Row::Volume => format!("{} %", s.volume),
         Row::Mute => yes(s.muted),
         Row::RecordNet => yes(s.record_net),
+        Row::Updates => yes(s.updates),
         Row::Lives => t.lives.map_or("BIOS".to_string(), |n| n.to_string()),
         Row::Difficulty => t.difficulty.map_or("BIOS".to_string(), |n| trf!("Nivel {}", "Level {}", n + 1)),
         Row::Weapon => weapon_name(t.weapon.unwrap_or(0)).to_string(),
@@ -494,7 +513,7 @@ fn row_value(r: Row, s: &State, pads: &[String]) -> String {
         Row::Place => s.debug.place_label().to_string(),
         Row::Take if s.takes.name.is_empty() => tr("(ninguna)", "(none)").to_string(),
         Row::Take => s.takes.name.clone(),
-        Row::Original | Row::Controls | Row::Force | Row::Record | Row::PlayTake | Row::StopTake => String::new(),
+        Row::Original | Row::Controls | Row::CheckUpdate | Row::Force | Row::Record | Row::PlayTake | Row::StopTake => String::new(),
     }
 }
 
@@ -504,6 +523,8 @@ fn row_help(r: Row, s: &State) -> String {
         Row::Filter => filter_help(s.filter).to_string(),
         Row::Quality if s.filter != Preset::Cabinet => tr("Sólo se ajusta con el filtro «Tubo con marco».", "Only adjustable with the «Tube with bezel» filter.").to_string(),
         Row::Quality => quality_help(s.quality).to_string(),
+        Row::Updates => tr("Al abrir el programa mira en GitHub si ha salido una versión nueva. Si la hay, avisa y aparece ACTUALIZAR en el menú principal: la descarga, la instala y vuelve a abrir el programa.", "On opening, the program looks on GitHub for a new version. If there is one, it says so and UPDATE appears in the main menu: it downloads it, installs it and opens the program again.").to_string(),
+        Row::CheckUpdate => tr("Mira ahora si ha salido una versión nueva.", "Looks for a new version now.").to_string() + if s.update_info.is_empty() { "" } else { "\n" } + &s.update_info,
         Row::Aspect => tr("La Neo Geo dibuja píxeles un poco más anchos que altos (45:44). Actívalo para ver la imagen con la forma que tenía en un monitor de la época; desactivado, los píxeles son cuadrados.", "The Neo Geo draws pixels slightly wider than tall (45:44). Turn it on to see the picture with the shape it had on a period monitor; off, pixels are square.").to_string(),
         Row::Fullscreen => tr("Ocupa toda la pantalla. También con F11.", "Uses the whole screen. Also with F11.").to_string(),
         Row::Volume if !s.sound => tr("Sin sonido: el programa se ha arrancado con --mute.", "No sound: the program was started with --mute.").to_string(),
@@ -635,6 +656,8 @@ fn change(r: Row, s: &State, d: i32) -> Option<Cmd> {
         Row::Volume => return Some(Cmd::Volume((i32::from(s.volume) + 10 * d).clamp(0, 100) as u8)),
         Row::Mute => return Some(Cmd::Mute),
         Row::RecordNet => return Some(Cmd::RecordNet),
+        Row::Updates => return Some(Cmd::Updates),
+        Row::CheckUpdate => return Some(Cmd::CheckUpdate),
         Row::Speed => return s.can_tune.then_some(Cmd::Speed),
         Row::Region => return s.can_tune.then(|| Cmd::Region(cycle(&Region::ALL, s.region, d))),
         Row::Controls => return Some(Cmd::Controls),
@@ -736,6 +759,8 @@ pub struct Launcher {
     /// Process of the dialog, to close it if the program exits before choosing.
     dialog: Arc<Mutex<Option<Child>>>,
     note: Option<(String, Instant)>,
+    /// New version that can be installed.
+    update: Option<String>,
     /// Last direction of the stick (to move one at a time).
     stick: i8,
     /// When it was opened: presses right afterwards (e.g. the Enter that
@@ -852,6 +877,7 @@ impl Launcher {
             picking: None,
             dialog: Arc::default(),
             note: None,
+            update: None,
             stick: 0,
             since: Instant::now(),
             shown: Instant::now(),
@@ -921,6 +947,22 @@ impl Launcher {
         }
     }
 
+    /// There is a new version: option in the main menu.
+    pub fn update_found(&mut self, version: &str) {
+        // The selection stays on the same option.
+        let chosen = self.entries().get(self.sel).copied();
+        self.update = Some(version.to_string());
+        if let Some(i) = chosen.and_then(|c| self.entries().iter().position(|&e| e == c)) {
+            self.sel = i;
+        }
+    }
+
+    /// Message that changes in place, without coming in again.
+    pub fn progress(&mut self, msg: String) {
+        let now = Instant::now();
+        self.note = Some((msg, now.checked_sub(Duration::from_millis(400)).unwrap_or(now)));
+    }
+
     /// Brief message (bottom right).
     pub fn note(&mut self, msg: impl Into<String>) {
         self.note = Some((msg.into(), Instant::now()));
@@ -960,7 +1002,11 @@ impl Launcher {
         } else if self.in_game {
             vec![Entry::Play, Entry::Reset, Entry::Settings, Entry::MainMenu, Entry::Quit]
         } else {
-            vec![Entry::Play, Entry::Bios, Entry::Rom, Entry::Settings, Entry::Multi, Entry::Scores, Entry::Credits, Entry::Quit]
+            let mut l = vec![Entry::Play, Entry::Bios, Entry::Rom, Entry::Settings, Entry::Multi, Entry::Scores, Entry::Credits, Entry::Quit];
+            if self.update.is_some() {
+                l.insert(l.len() - 1, Entry::Update);
+            }
+            l
         }
     }
 
@@ -976,6 +1022,7 @@ impl Launcher {
             Entry::Scores => tr("RÉCORDS", "HIGH SCORES"),
             Entry::MainMenu => tr("MENÚ PRINCIPAL", "MAIN MENU"),
             Entry::Credits => tr("CRÉDITOS", "CREDITS"),
+            Entry::Update => tr("ACTUALIZAR", "UPDATE"),
             Entry::Quit => tr("SALIR", "QUIT"),
             Entry::Leave => tr("SALIR DE LA PARTIDA", "LEAVE MATCH"),
         }
@@ -989,7 +1036,7 @@ impl Launcher {
             // nothing: `pick` does not open another).
             Entry::Bios | Entry::Rom => true,
             Entry::Multi | Entry::Scores => rom_ok,
-            Entry::Settings | Entry::Credits | Entry::Quit | Entry::Leave => true,
+            Entry::Settings | Entry::Credits | Entry::Update | Entry::Quit | Entry::Leave => true,
         }
     }
 
@@ -1212,6 +1259,7 @@ impl Launcher {
                         self.open_credits();
                         Response::Consumed
                     }
+                    Entry::Update => Response::Run(Cmd::Update),
                     Entry::Quit => Response::Run(Cmd::Quit),
                 }
             }
@@ -1473,8 +1521,8 @@ impl Launcher {
         let step = (title_size as f32 * 0.95) as i32;
         let (sl, _) = ui.line_at(Face::Bold, m.size(22.0));
         let n = self.entries().len() as i32;
-        let eh = m.px(50.0);
-        let estep = m.px(56.0);
+        // With UPDATE there is one more: a little closer together, so that they fit.
+        let (eh, estep) = if n > 8 { (m.px(44.0), m.px(49.0)) } else { (m.px(50.0), m.px(56.0)) };
         let ph = band_h + m.px(22.0) + step + tl + m.px(4.0) + sl + m.px(18.0) + m.px(2.0) + m.px(20.0) + (n - 1) * estep + eh + m.px(26.0);
         let avail = strip.y();
         let y = ((avail - ph) / 2).max(m.px(16.0));
@@ -1677,14 +1725,19 @@ impl Launcher {
                 theme::DISABLED
             };
             ui.text_at(canvas, Face::Bold, size, tx, ty, self.entry_label(e), fade(c, q));
-            if e == Entry::Multi {
+            let tag = match e {
+                Entry::Multi => Some("BETA".to_string()),
+                Entry::Update => self.update.as_ref().map(|v| format!("v{v}")),
+                _ => None,
+            };
+            if let Some(tag) = tag {
                 let ss = m.size(15.0);
                 let (sl, _) = ui.line_at(Face::Bold, ss);
-                let sw = ui.width_at(Face::Bold, ss, "BETA") + m.px(14.0);
+                let sw = ui.width_at(Face::Bold, ss, &tag) + m.px(14.0);
                 let sr = Rect::new(r.right() + dx - m.px(12.0) - sw, r.y() + (r.height() as i32 - sl - m.px(6.0)) / 2, sw as u32, (sl + m.px(6.0)) as u32);
                 let c = if under && on { theme::INK } else if on { theme::ACCENT } else { theme::DISABLED };
                 ui.outline(canvas, sr, m.px(1.5).max(1), fade(c, q));
-                ui.text_at(canvas, Face::Bold, ss, sr.x() + m.px(7.0), sr.y() + m.px(3.0), "BETA", fade(c, q));
+                ui.text_at(canvas, Face::Bold, ss, sr.x() + m.px(7.0), sr.y() + m.px(3.0), &tag, fade(c, q));
             }
         }
     }
@@ -2650,6 +2703,8 @@ mod tests {
             bezel: Bezel::Off,
             skin: SkinStyle::Classic,
             record_net: false,
+            updates: true,
+            update_info: String::new(),
             debug: Opts::default(),
             can_force: false,
             takes: takes::View::default(),
@@ -2713,6 +2768,19 @@ mod tests {
         assert_eq!(l.entries()[l.sel], Entry::Credits);
         l.step(&s, false, 1);
         assert_eq!(l.entries()[l.sel], Entry::Quit);
+    }
+
+    #[test]
+    fn update_only_when_found() {
+        let mut l = Launcher::new(true);
+        l.sel = l.entries().iter().position(|&e| e == Entry::Quit).unwrap();
+        assert!(!l.entries().contains(&Entry::Update));
+        l.update_found("1.1");
+        assert!(l.entries()[l.sel] == Entry::Quit);
+        l.sel -= 1;
+        assert!(matches!(l.activate(&state(true), false, 1), Response::Run(Cmd::Update)));
+        l.in_game = true;
+        assert!(!l.entries().contains(&Entry::Update));
     }
 
     #[test]

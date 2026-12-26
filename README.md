@@ -286,7 +286,8 @@ they are ready. If all the attempts fail, "Re-run failed jobs" tries again.
 
 Each run signs the APKs with a new key, so Android does not update one with
 another (`UPDATE` in the app does not work either). To always use the same one, save a debug keystore in the repository
-secret `ANDROID_KEYSTORE` (`base64 -w0 ~/.android/debug.keystore`).
+secret `ANDROID_KEYSTORE` (`base64 -w0 ~/.android/debug.keystore`). The run fails if
+the APKs do not carry that signature.
 
 ### Android
 

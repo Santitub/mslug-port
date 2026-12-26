@@ -156,6 +156,8 @@ jobs:
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
+          # The runner sets XDG_CONFIG_HOME, and Gradle would look for it there.
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
           if [ -n "$KEYSTORE" ]; then
             mkdir -p ~/.android
             printf %s "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
@@ -166,6 +168,24 @@ jobs:
         run: |
           if [ -n "$VERSION" ]; then export ORG_GRADLE_PROJECT_appVersion="$VERSION"; fi
           ./build.sh android --release
+      - name: Signed with the key of the secret
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::no ANDROID_KEYSTORE: these APKs cannot update others nor be updated"
+            exit 0
+          fi
+          key=$(printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/k" && keytool -exportcert -keystore "$RUNNER_TEMP/k" \
+            -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          rm "$RUNNER_TEMP/k"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in ejecutables/android/*.apk; do
+            "$tools/apksigner" verify --print-certs "$apk" | grep -q "SHA-256 digest: $key" || {
+              echo "::error::$apk is not signed with ANDROID_KEYSTORE"
+              exit 1
+            }
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: metal-slug-android

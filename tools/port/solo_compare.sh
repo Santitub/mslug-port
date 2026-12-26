@@ -14,9 +14,10 @@ uno() {
     for q in solo normal; do
         # Copied configuration: the player's settings are not touched.
         mkdir -p "$d/$q/cfg"; cp ~/.config/mslug-sdl/{input,prefs}.cfg "$d/$q/cfg/" 2>/dev/null
+        printf 'rom = %s\nbios = %s\n' "$root/internal/mslug.zip" "$root/internal/bios.zip" >> "$d/$q/cfg/prefs.cfg"
     done
     local shots; shots=$(seq -s, 200 200 120000)
-    local common=(--rom "$root/internal/mslug.zip" --bios "$root/internal/bios.zip" --mute --filter none --speed 40
+    local common=(--mute --filter none --speed 40
         --exit-at-end --shot-at "$shots" --shots shots --replay "$rec")
     (cd "$d/solo" && "$solo" "${common[@]}" --input-config cfg/input.cfg > log.txt 2>&1) &
     (cd "$d/normal" && "$normal" "${common[@]}" --input-config cfg/input.cfg --only-manual > log.txt 2>&1) &

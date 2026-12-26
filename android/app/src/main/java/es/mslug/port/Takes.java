@@ -21,8 +21,8 @@ import java.util.Locale;
 
 /**
  * Recordings of games: the pads of each frame (not video), in the same format
- * as on PC, which is where they are played back ({@code mslug-sdl --only-manual
- * --keep-going --replay FILE}). They are written in the app's folder and, at
+ * as on PC, which is where they are played back ({@code mslug-sdl --replay
+ * FILE}). They are written in the app's folder and, at
  * the end, moved to Downloads/Metal Slug (Android 10 or later; on earlier ones
  * they stay in the app's folder).
  */

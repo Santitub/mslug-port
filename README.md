@@ -2,15 +2,72 @@
 
 # Metal Slug — 1:1 port to Rust
 
-Metal Slug (Neo Geo MVS, 1996, P-ROM `201-p1.bin`) rewritten in Rust, routine by
-routine, so that it behaves **exactly** like the original: same frames, same
-audio, same games from the same inputs.
+Metal Slug (Neo Geo MVS, 1996) rewritten in Rust, routine by routine, so that it
+behaves **exactly** like the original: same frames, same audio, same games from the
+same inputs. For Linux, Windows, macOS and Android.
 
-> The ROM is not included: you need your own MAME romset (`mslug.zip`, with the
-> `neogeo` BIOS inside or in a separate zip). Put it in `internal/mslug.zip` or
-> give its path with `--rom`.
+**[Español](README_ES.md)** · [Download](../../releases/latest) · [Play](#play) · [Why not an emulator?](#why-not-an-emulator) · [How it works](#how-it-works)
+
+![The original and the port side by side](docs/images/comparison.gif)
+
+The same inputs three times, in a scene where the arcade slows down. At accurate
+speed the port slows down on the same frames as the original: every picture is
+identical. At smooth speed it does not slow down, so it gets ahead.
+
+| Start screen | CRT filter | Debugger |
+|---|---|---|
+| ![Start screen](docs/images/menu.png) | ![CRT filter](docs/images/crt-filter.jpg) | ![Debugger](docs/images/debugger.png) |
+
+> The game is not included. This is an unofficial project, not affiliated with SNK.
+
+## Play
+
+You need two files of your own: the MAME romset of the game (`mslug.zip`) and the
+Neo Geo BIOS (`neogeo.zip`). Please do not ask where to download them.
+
+1. **Download** the file for your system from [Releases](../../releases/latest) and
+   unzip it. On Android, install `metal-slug-android-universal.apk`.
+2. **Open it**: `mslug-sdl.exe` on Windows, `./mslug-sdl` on Linux and macOS, or the
+   app on Android.
+3. **Load the two files** with `LOAD BIOS` and `LOAD ROM` (on PC you can also drop
+   them on the window) and choose `PLAY`. They are remembered.
+
+Keys: arrows, Z shoot, X jump, C grenade, 5 coin, Enter start, Esc menu. Gamepads
+work when connected; F1 changes the controls.
+
+On PC, `mslug-sdl --original` runs the original program of your ROM, interpreted,
+instead of the port, to compare them.
+
+- **Windows** may warn about an unknown program: "More info" > "Run anyway".
+- **macOS** blocks it because it is not signed: run
+  `xattr -d com.apple.quarantine mslug-sdl` in its folder.
+- **Linux** needs a distribution from 2022 or later (glibc 2.35).
+
+## Why not an emulator?
+
+If you only want to play Metal Slug, an emulator does it well. This is something
+else: the game's program as source code that can be read and changed.
+
+- **Readable**: each routine is a Rust function with a name, not 68000 machine code.
+- **Changeable**: it is a base for mods. Cheats, weapon and difficulty are changes to
+  the game itself.
+- **Checked**: every ported routine is compared with the original one: memory, video,
+  sound and CPU cycles.
+- **Open to look inside**: a debugger (built from the source with
+  `./build.sh debugger`) shows the game's objects while you play, and lets you stop,
+  go back and force things.
+- **Portable**: the same game on PC and Android, with network play between them (beta).
+
+The sound chip (YM2610) is still emulated.
+
+This port was made with the help of AI (Claude), directed and tested by Santitub. It
+does not have to be taken on trust: the comparison with the original can be
+[run by anyone](#reproducing-the-verification-from-scratch) with the ROM.
 
 ## How it works
+
+Building needs no ROM. The verification tools read yours from `internal/`; the game
+itself does not look there: its files are chosen on the start screen.
 
 ```
 internal/      where your own mslug.zip and bios.zip go (never committed)
@@ -27,7 +84,7 @@ crates/
   mslug-code/  runs the port and, where asked, the original program of your ROM
   mslug-core/  the game without a window: settings, network, filters, scores,
                cheats
-  mslug-sdl/   PC frontend (Linux and Windows)
+  mslug-sdl/   PC frontend (Linux, Windows and macOS)
   mslug-android/  library of the Android app (android/)
   mslug-debug/ debugger with a window
   mslug/       CLI: verification against the ROM and measurements
@@ -45,7 +102,8 @@ Rust one from the same state and compares everything.
 
 ### What is and is not in the repository
 
-There are no graphics, sound, levels or code of the game: everything
+Except for the screenshots of this page, there are no graphics, sound, levels or
+code of the game: everything
 is read from your ROM when it runs, and the game does not start without it. What
 does refer to the original are the names and addresses of its routines and data
 (`tools/symbols/`, `assets/map/`, `crates/game/src/layout.rs`) and the constants
@@ -57,8 +115,8 @@ the ported logic uses.
 cargo build --release                                # mslug (CLI)
 cargo build --release -p mslug-sdl                   # frontend with a window (needs libsdl2-dev)
 
-./target/release/mslug-sdl --only-manual             # play with the port
-./target/release/mslug-sdl                           # the original program of your ROM, interpreted
+./target/release/mslug-sdl                           # play with the port
+./target/release/mslug-sdl --original                # the original program of your ROM, interpreted
 ```
 
 `mslug-sdl` keys: arrows, Z/X/C/V = A/B/C/D (shoot, jump, grenade), Enter =
@@ -85,10 +143,9 @@ the gamepads, and the version. On `PLAY` the machine boots like the real one:
 the BIOS memory test and then the logo. It works with the mouse, with arrows,
 Enter and Esc, or with the gamepad.
 
-Two zips are needed: the Neo Geo BIOS one (`neogeo.zip`; by default
-`internal/bios.zip`, or `--bios`) and the Metal Slug romset (`mslug.zip`, with or
-without the BIOS inside; by default `internal/mslug.zip`, or `--rom`). The BIOS
-is always loaded from the first, even if the romset has its own. Pick them with
+Two zips are needed: the Neo Geo BIOS one (`neogeo.zip`) and
+the Metal Slug romset (`mslug.zip`, with or without the BIOS inside). The BIOS is
+always loaded from the first, even if the romset has its own. Pick them with
 the system dialog (zenity or kdialog on Linux) or drop them on the window, which
 tells which is which. They are remembered.
 
@@ -103,8 +160,8 @@ The settings have tabs (Q/E, PgUp/PgDn or LB/RB):
   "HOW TO PLAY" seen through it, recorded once from your ROM (`tutorial.clip`,
   next to `input.cfg`).
 - **Sound**: volume and mute.
-- **Game**: smooth or accurate speed; BIOS region; and, only with
-  `--only-manual`, lives, difficulty, weapon and cheats. None of it can be
+- **Game**: smooth or accurate speed; BIOS region; and, except with
+  `--original`, lives, difficulty, weapon and cheats. None of it can be
   changed once the game has started.
 - **Controls**: keys, buttons and connected gamepads.
 
@@ -212,9 +269,6 @@ run. They need nothing installed (SDL2 is inside). GitHub's macOS machines are
 often full: the release does not wait for them, and its macOS files are added when
 they are ready. If all the attempts fail, "Re-run failed jobs" tries again.
 
-macOS blocks downloaded programs that are not signed: allow it with
-`xattr -d com.apple.quarantine mslug-sdl`.
-
 Each run signs the APKs with a new key, so Android does not update one with
 another. To always use the same one, save a debug keystore in the repository
 secret `ANDROID_KEYSTORE` (`base64 -w0 ~/.android/debug.keystore`).
@@ -258,8 +312,9 @@ Which checks each change needs: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Status
 
-The whole game is ported: with `--only-manual` it can be played from start to
-finish without emulating the 68000.
+The whole game is ported: it can be played from start to finish without emulating
+the 68000. `mslug-sdl --only-manual` proves it: it would stop at the first routine
+that is not ported.
 
 | | |
 |---|---|

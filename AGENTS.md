@@ -27,7 +27,8 @@ Working guide for picking the project up in another session. The full rules are 
 - `mslug-code`: runs the port and, where there is no ported routine, the original
   program from the user's ROM (68000 interpreter).
 - Nothing of the game goes in the repository: no code, graphics, sound or tables
-  copied from the ROM. What is needed is read from the user's ROM.
+  copied from the ROM (only the screenshots in `docs/images`). What is needed is read
+  from the user's ROM.
 
 ## 3. Workflow per iteration
 
@@ -80,7 +81,7 @@ tools/sandbox/vsuite.sh build/vsN                        # verify-system battery
 ## 5. Style
 
 - Everything in the repository is in English: code, comments, console messages and
-  documentation. The game's menus are bilingual (`tr(spanish, english)`,
+  documentation, except `README_ES.md`. The game's menus are bilingual (`tr(spanish, english)`,
   `L.t(...)`). In Spanish: commits and what is said to the user.
 - Comments only for what the code does not say: the original routine, a quirk, why a
   cycle count is what it is. No change history, no repeating the next line.

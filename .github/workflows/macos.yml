@@ -8,6 +8,8 @@ on:
       os:
         type: string
         required: true
+      version:
+        type: string
 
 permissions:
   contents: read
@@ -18,6 +20,7 @@ jobs:
     timeout-minutes: 60
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
+      MSLUG_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v7
       - name: Rust

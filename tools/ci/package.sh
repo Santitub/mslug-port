@@ -9,7 +9,7 @@ dir=dist/metal-slug-$1
 exe=$2/mslug-sdl
 [ ! -f "$exe.exe" ] || exe=$exe.exe
 mkdir -p "$dir/licenses"
-cp "$exe" README.md THIRD_PARTY.md LICENSE-MIT LICENSE-APACHE "$dir/"
+cp "$exe" README.md README_ES.md THIRD_PARTY.md LICENSE-MIT LICENSE-APACHE "$dir/"
 cp licenses/* crates/mslug-sdl/assets/OFL-*.txt "$dir/licenses/"
 if [ "$exe" = "$2/mslug-sdl" ]; then
     tar -C dist -czf "$dir.tar.gz" "$(basename "$dir")"

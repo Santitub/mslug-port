@@ -39,7 +39,8 @@ cargo build --release -p mslug-sdl   # the game (the line above does not build i
   files. The port builds and is verified without it; the tools that need it take the
   path of a checkout.
 - Never commit recordings (`records/`), personal notes, built files or anything taken from
-  the ROM (code, graphics, sound, tables): the port reads it from the user's ROM. Add files by name; never `git commit -a`.
+  the ROM (code, graphics, sound, tables): the port reads it from the user's ROM. The
+  only exception is the screenshots in `docs/images`. Add files by name; never `git commit -a`.
 - The ROM is never committed: `internal/` only keeps its `README.md`.
 - New tools go in `tools/`: `port/` for porting, `cycles/` for timing, `sandbox/` for
   the battery. Their output goes in `build/`.
@@ -163,7 +164,8 @@ can give. `singles.sh FOLDER update` adds the new ones to `singles.txt`.
 
 ## 9. Style
 
-- Everything in English: code, comments, messages, scripts and documentation. The
+- Everything in English: code, comments, messages, scripts and documentation (except
+  `README_ES.md`: keep it in step with the start of `README.md`). The
   menus of the game are in Spanish and English: `tr(spanish, english)` in Rust,
   `L.t(...)` in Java.
 - Each module starts with a `//!` header: what it does and `Original:` with its

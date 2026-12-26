@@ -1,9 +1,8 @@
 //! `mslug-sdl` — Metal Slug (1:1 port to Rust) with an SDL2 window.
 //!
 //! Runs the game (`mslug-code`) on the Neo Geo hardware of `neogeo-hw` and shows
-//! it in a window with sound: with `--only-manual`, the hand-written port;
-//! without it, the original program of the ROM, interpreted, to compare by eye
-//! and ear.
+//! it in a window with sound: the hand-written port or, with `--original`, the
+//! original program of the ROM, interpreted, to compare by eye and ear.
 //!
 //! Default keys (P1): cursors, Z/X/C/V = A/B/C/D (fire, jump, grenade, —),
 //! Enter/1 = START, 5 = coin, F2 = service. P2: I/K/J/L, Q/W/E/R = A..D, 2 =
@@ -65,19 +64,16 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Version of the release, which the CI gives in `MSLUG_VERSION`; `dev` in any
+/// other build.
+pub const VERSION: &str = match option_env!("MSLUG_VERSION") {
+    Some(v) if !v.is_empty() => v,
+    _ => "dev",
+};
+
 #[derive(Parser)]
-#[command(name = "mslug-sdl", about = "Metal Slug — 1:1 port to Rust (SDL2 window)")]
+#[command(name = "mslug-sdl", version = VERSION, about = "Metal Slug — 1:1 port to Rust (SDL2 window)")]
 struct Cli {
-    /// MAME romset of Metal Slug (`mslug.zip`, with or without the BIOSes
-    /// inside). By default, the one chosen on the start screen or
-    /// `internal/mslug.zip`.
-    #[arg(long)]
-    rom: Option<PathBuf>,
-    /// Zip with the Neo Geo BIOSes (`neogeo.zip`), required even if the game's
-    /// romset has them. By default, the one chosen on the start screen or
-    /// `internal/bios.zip`.
-    #[arg(long)]
-    bios: Option<PathBuf>,
     /// BIOS region in this session (by default, that of the settings). When
     /// replaying, the recording's applies, and online, the BIOS's.
     #[arg(long)]
@@ -85,10 +81,10 @@ struct Cli {
     /// Start the game directly, without the start screen.
     #[arg(long)]
     no_menu: bool,
-    /// Internal use: records the clip for the filter preview in this file
-    /// (without window or sound) and exits.
-    #[arg(long, hide = true)]
-    make_preview: Option<PathBuf>,
+    /// Internal use: records the clip for the filter preview in a file, with
+    /// that ROM and BIOS (without window or sound), and exits.
+    #[arg(long, hide = true, num_args = 3, value_names = ["FILE", "ROM", "BIOS"])]
+    make_preview: Option<Vec<PathBuf>>,
     /// Save the whole window (interface included) on these refreshes (not game
     /// frames), in the captures directory.
     #[arg(long, value_delimiter = ',', hide = true)]
@@ -141,7 +137,10 @@ struct Cli {
     /// Directory of the captures (F12).
     #[arg(long, default_value = "build/shots")]
     shots: PathBuf,
-    /// Play with the hand-written port: the routines that have a readable Rust
+    /// Run the original program of the ROM, interpreted, instead of the port.
+    #[arg(long, conflicts_with_all = ["manual", "only_manual", "keep_going"])]
+    original: bool,
+    /// Run the original program with part of the port: the routines that have a readable Rust
     /// function (crate mslug-game) replace the original ones.
     #[arg(long)]
     manual: bool,
@@ -192,30 +191,30 @@ struct Cli {
     /// --keep-going report) instead of giving the pads back.
     #[arg(long)]
     exit_at_end: bool,
-    /// Cheat (with --only-manual): lives at the start (1-99).
+    /// Cheat (not with --original): lives at the start (1-99).
     #[arg(long, value_parser = clap::value_parser!(u8).range(1..=99))]
     lives: Option<u8>,
-    /// Cheat (with --only-manual): difficulty 1-8 instead of the setting.
+    /// Cheat (not with --original): difficulty 1-8 instead of the setting.
     #[arg(long, value_parser = clap::value_parser!(u8).range(1..=8))]
     difficulty: Option<u8>,
-    /// Cheat (with --only-manual): lives are not used up.
+    /// Cheat (not with --original): lives are not used up.
     #[arg(long)]
     infinite_lives: bool,
-    /// Cheat (with --only-manual): bombs are not used up.
+    /// Cheat (not with --original): bombs are not used up.
     #[arg(long)]
     infinite_bombs: bool,
-    /// Cheat (with --only-manual): the weapon's ammo is not used up.
+    /// Cheat (not with --original): the weapon's ammo is not used up.
     #[arg(long)]
     infinite_ammo: bool,
-    /// Cheat (with --only-manual): attacks do not reach the players.
+    /// Cheat (not with --original): attacks do not reach the players.
     #[arg(long)]
     invincible: bool,
-    /// Cheat (with --only-manual): weapon at the start of each life: 0 pistol,
+    /// Cheat (not with --original): weapon at the start of each life: 0 pistol,
     /// 1 S (shotgun), 2 F (flame shot), 3 R (rocket launcher), 4 H (heavy
     /// machine gun).
     #[arg(long, value_parser = clap::value_parser!(u8).range(0..=4))]
     weapon: Option<u8>,
-    /// Cheat (with --only-manual): play as player 2 (Tarma) with player 1's
+    /// Cheat (not with --original): play as player 2 (Tarma) with player 1's
     /// pads.
     #[arg(long)]
     player2: bool,
@@ -416,9 +415,14 @@ fn main() -> Result<()> {
     let mut cli = Cli::parse();
     // The debug build always uses the port (and goes on if something is
     // missing).
-    cli.keep_going |= debug::ON && !cli.manual && !solo::ON;
+    cli.keep_going |= debug::ON && !cli.manual && !cli.original && !solo::ON;
     // The other boot modes are done by the hand-written code.
     cli.only_manual |= cli.keep_going || mslug_game::boot::get() != mslug_game::boot::Boot::Game;
+    // By default, the port as on Android: like --keep-going, but the report on
+    // closing is only for those who ask for it.
+    let report = cli.keep_going;
+    cli.keep_going |= !cli.original && !cli.manual && !cli.only_manual && !solo::ON;
+    cli.only_manual |= cli.keep_going;
     if solo::ON {
         solo::prepare(&mut cli)?;
     }
@@ -429,23 +433,30 @@ fn main() -> Result<()> {
     // Start screen unless asked to start directly or in an automatic run
     // (recording, replaying, tests).
     let start_menu = !(cli.no_menu || cli.replay.is_some() || cli.record.is_some() || cli.auto_coin > 0 || !cli.shot_at.is_empty());
-    let mut rom_path = cli.rom.clone().or_else(|| prefs.rom.clone()).unwrap_or_else(|| PathBuf::from("internal/mslug.zip"));
-    let mut bios_path = cli.bios.clone().or_else(|| prefs.bios.clone()).unwrap_or_else(|| PathBuf::from("internal/bios.zip"));
-    if let Some(out) = &cli.make_preview {
+    if let Some([out, rom, bios]) = cli.make_preview.as_deref() {
         // Preview recording process: the demo with the original program,
         // without inputs.
-        let mut sys = load(&rom_path, &bios_path, false)?;
+        let mut sys = load(rom, bios, false)?;
         let mut prog = Program::new();
         let clip = preview::Clip::record(&mut sys, |s| prog.run_frame(s));
-        clip.save(out, &preview::key(&rom_path, &bios_path))?;
+        clip.save(out, &preview::key(rom, bios))?;
         eprintln!("preview: {} pictures in {}", clip.len(), out.display());
         return Ok(());
+    }
+    // Those chosen on the start screen (empty = none yet).
+    let mut rom_path = prefs.rom.clone().unwrap_or_default();
+    let mut bios_path = prefs.bios.clone().unwrap_or_default();
+    let chosen = prefs.rom.is_some() && prefs.bios.is_some();
+    if !chosen && !start_menu {
+        anyhow::bail!("no ROM or BIOS chosen yet: open mslug-sdl without options and use LOAD BIOS and LOAD ROM");
     }
     // Without both valid files it stays on the start screen to choose them.
     let (mut sys, mut rom_ok) = match load(&rom_path, &bios_path, !cli.mute) {
         Ok(s) => (s, true),
         Err(e) if start_menu => {
-            eprintln!("{e:#}");
+            if chosen {
+                eprintln!("{e:#}");
+            }
             (machine(!cli.mute), false)
         }
         Err(e) => return Err(e),
@@ -513,7 +524,7 @@ fn main() -> Result<()> {
     if tweaks != mslug_game::tweaks::Tweaks::default() {
         eprintln!("trucos: {tweaks:?}");
         if !cli.only_manual {
-            eprintln!("warning: cheats only work with --only-manual (the code ported to Rust)");
+            eprintln!("warning: cheats only work with the port (without --original)");
         }
     }
     let mut prog = if cli.keep_going {
@@ -706,7 +717,7 @@ fn main() -> Result<()> {
                 own_tweaks = Some(mslug_game::tweaks::get());
                 mslug_game::tweaks::set(t);
                 if !cli.only_manual && (b != Default::default() || t != Default::default()) {
-                    eprintln!("warning: the recording boots in \"{}\" with cheats \"{}\", and that only works with --only-manual", b.name(), t.to_line());
+                    eprintln!("warning: the recording boots in \"{}\" with cheats \"{}\", and that only works with the port", b.name(), t.to_line());
                 }
             }
         };
@@ -1420,9 +1431,9 @@ fn main() -> Result<()> {
         }
 
         let mode = if cli.keep_going {
-            "manual port + ROM"
+            "Rust port"
         } else if cli.only_manual {
-            "manual port only"
+            "Rust port only"
         } else {
             "original ROM"
         };
@@ -1465,7 +1476,7 @@ fn main() -> Result<()> {
                 rom: file(rom_state, &rom_path, rom_bytes),
                 bios: file(bios_state, &bios_path, bios_bytes),
                 pads: pads.iter().map(|p| p.name()).collect(),
-                mode,
+                original: !cli.only_manual,
                 preview: shot,
                 scores: &high,
             };
@@ -1622,10 +1633,10 @@ fn main() -> Result<()> {
                     }
                     let total = prog.native + missing.values().map(|h| h.ins).sum::<u64>();
                     let pct = if total == 0 { 100.0 } else { 100.0 * prog.native as f64 / total as f64 };
-                    format!("Rust port ({mode}) | {fps:.1} fps | frame {frame} | not ported {} | port {pct:.2} %",
+                    format!("{mode} | {fps:.1} fps | frame {frame} | not ported {} | port {pct:.2} %",
                             missing.len())
                 }
-                None => format!("Rust port ({mode}) | {fps:.1} fps | frame {frame}"),
+                None => format!("{mode} | {fps:.1} fps | frame {frame}"),
             };
             // Without the notice, a stopped port would look like a frozen game.
             if cfg!(feature = "title-info") || prog.halted_at.is_some() {
@@ -1675,7 +1686,7 @@ fn main() -> Result<()> {
     }
     eprint!("{}", mslug_bridge::cycles::report(40));
     eprint!("{}", mslug_bridge::compare::report());
-    if cli.keep_going {
+    if report {
         eprint!("{}", mslug_bridge::keep_going_report(prog.unported.hits(), prog.native, cli.keep_top));
     }
     Ok(())

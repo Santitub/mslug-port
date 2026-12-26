@@ -11,6 +11,7 @@ __pycache__/
 *.pyc
 !crates/mslug-sdl/assets/*.png
 !/android/app/src/main/res/**/*.png
+!/docs/images/*.png
 
 # Copies of what build.sh builds
 /ejecutables/

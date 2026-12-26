@@ -196,7 +196,7 @@ impl Object {
             Kind::Player => v.extend([
                 ("Weapon", u8_at(s, self.at + N::WEAPON).to_string()),
                 ("Ammo", u16_at(s, self.at + N::AMMO).to_string()),
-                ("Bombas", u8_at(s, self.at + N::BOMBS).to_string()),
+                ("Bombs", u8_at(s, self.at + N::BOMBS).to_string()),
                 ("Invulnerable", format!("{} frames", u8_at(s, self.at + N::INVULN_TIMER))),
             ]),
             Kind::Enemy | Kind::Slug => v.push(("Life (+$66)", (u16_at(s, self.at + HP) as i16).to_string())),

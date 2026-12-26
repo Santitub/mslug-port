@@ -21,6 +21,7 @@ const DIR: &str = "records/solo";
 /// Adjusts the options: only the port and always recording in a new file.
 pub fn prepare(cli: &mut Cli) -> Result<()> {
     let missing = [
+        ("--original", cli.original),
         ("--manual", cli.manual),
         ("--keep-going", cli.keep_going),
         ("--make-preview", cli.make_preview.is_some()),
@@ -48,7 +49,7 @@ pub fn save_halt(record: &Path, report: &str, png: &[u8]) -> Result<()> {
     let tweaks = mslug_game::tweaks::get();
     let text = format!(
         "{report}\n\nTo repeat it (the normal mslug-sdl goes on past the stop):\n  \
-         mslug-sdl --only-manual --keep-going --replay {}\n\n\
+         mslug-sdl --keep-going --replay {}\n\n\
          Cheats of the game (they must be the same when repeating it):\n  {tweaks:?}\n",
         record.display()
     );

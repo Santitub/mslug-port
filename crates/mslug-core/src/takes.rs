@@ -1,7 +1,7 @@
 //! Recording games from any frontend: where the files go, what is noted at the
 //! start and the recording in progress ([`Take`]). The format is that of
 //! [`neogeo_hw::replay`]; they are replayed with
-//! `mslug-sdl --only-manual --keep-going --replay FILE` (or from its `DEBUG`
+//! `mslug-sdl --replay FILE` (or from its `DEBUG`
 //! tab).
 
 use anyhow::{Context, Result};

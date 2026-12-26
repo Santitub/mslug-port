@@ -1,0 +1,73 @@
+name: Bug report / Informar de un fallo
+description: Something does not work or is different from the original / Algo no funciona o no es igual que el original
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Spanish. Do not attach or link the ROM or the BIOS.
+        Escribe en inglés o en español. No adjuntes ni enlaces la ROM ni la BIOS.
+  - type: input
+    id: version
+    attributes:
+      label: Version / Versión
+      description: At the bottom of the start screen / Abajo en el menú
+      placeholder: "1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System / Sistema
+      options:
+        - Windows x86-64
+        - Windows ARM64
+        - Linux x86-64
+        - Linux ARM64
+        - macOS Intel
+        - macOS Apple Silicon
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system version / Dispositivo y versión del sistema
+      placeholder: "Pixel 8, Android 15"
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How were you playing? / ¿Cómo jugabas?
+      options:
+        - One player / Un jugador
+        - Two players on one device / Dos jugadores en un dispositivo
+        - Network game / Partida en red
+        - Original program (--original) / Programa original (--original)
+        - It does not start / No arranca
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen? / ¿Qué pasa y qué debería pasar?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it / Pasos para repetirlo
+      description: Mission and place, if it is in the game / Misión y lugar, si es dentro del juego
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extra / Más datos
+      description: >-
+        Screenshots, messages of the terminal, or a recording made with
+        `--record game.txt` (it only has the inputs) / Capturas, mensajes de la terminal
+        o una grabación hecha con `--record game.txt` (solo contiene los controles)

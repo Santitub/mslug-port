@@ -64,6 +64,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      MSLUG_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - name: Rust
@@ -84,6 +86,13 @@ jobs:
             libgles2-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
       - name: Build
         run: cargo build --release --locked -p mslug-sdl --features static-sdl
+      - name: No Visual C++ redistributable needed
+        if: runner.os == 'Windows'
+        run: |
+          if grep -qaiE 'vcruntime140|msvcp140|api-ms-win-crt' target/release/mslug-sdl.exe; then
+            echo "::error::the .exe needs the Visual C++ redistributable"
+            exit 1
+          fi
       - name: Test
         run: >
           cargo test --release --locked --features mslug-sdl/static-sdl
@@ -108,12 +117,14 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       os: macos-latest
+      version: ${{ needs.version.outputs.version }}
   macos-2:
     needs: [version, macos]
     if: always() && needs.version.result == 'success' && needs.macos.result != 'success'
     uses: ./.github/workflows/macos.yml
     with:
       os: macos-26-intel
+      version: ${{ needs.version.outputs.version }}
   macos-3:
     needs: [version, macos, macos-2]
     if: >-
@@ -122,6 +133,7 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       os: macos-15
+      version: ${{ needs.version.outputs.version }}
 
   android:
     name: android

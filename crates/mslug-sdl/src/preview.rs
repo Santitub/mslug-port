@@ -27,12 +27,8 @@ impl Preview {
         }
         let child = std::env::current_exe().and_then(|exe| {
             std::process::Command::new(exe)
-                .arg("--rom")
-                .arg(rom)
-                .arg("--bios")
-                .arg(bios)
                 .arg("--make-preview")
-                .arg(clip)
+                .args([clip, rom, bios])
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn()

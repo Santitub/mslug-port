@@ -13,8 +13,9 @@
 set -e
 tag=$1; frame=$2; skip=$3; rec=${4:?recording missing}; shift 4 2>/dev/null || shift $#
 out=build/bisect/$tag
-rm -rf "$out"; mkdir -p "$out"
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy MSLUG_MANUAL_SKIP="$skip" \
+rm -rf "$out"; mkdir -p "$out/cfg/mslug-sdl"
+printf 'rom = %s\nbios = %s\n' "$PWD/internal/mslug.zip" "$PWD/internal/bios.zip" > "$out/cfg/mslug-sdl/prefs.cfg"
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$PWD/$out/cfg" MSLUG_MANUAL_SKIP="$skip" \
   ./target/release/mslug-sdl --only-manual --keep-going --replay "$rec" \
   --speed 20 --frames $((frame + 100)) --shot-at "$frame" --shots "$out" "$@" > "$out/log.txt" 2>&1
 printf '%s %s\n' "$tag" "$(md5sum "$out"/shot-*.png | cut -c1-12)"

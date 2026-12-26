@@ -15,8 +15,9 @@ export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 lado() {
     local n=$1
     shift
+    mkdir -p "$dir/cfg-$n/mslug-sdl"
+    printf 'rom = %s\nbios = %s\n' "$root/internal/mslug.zip" "$root/internal/bios.zip" >"$dir/cfg-$n/mslug-sdl/prefs.cfg"
     (cd "$dir" && MSLUG_FRAMELOG="$dir/$n.txt" XDG_CONFIG_HOME="$dir/cfg-$n" timeout 90 "$bin" \
-        --rom "$root/internal/mslug.zip" --bios "$root/internal/bios.zip" \
         --only-manual --keep-going --frames "$frames" "$@" >"$dir/$n.log" 2>&1) || true
 }
 lado anfitrion --net-host --net-pick marco &

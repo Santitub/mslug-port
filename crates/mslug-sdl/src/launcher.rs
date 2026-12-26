@@ -56,7 +56,7 @@ use std::time::{Duration, Instant};
 pub struct State {
     pub fullscreen: bool,
     pub tweaks: Tweaks,
-    /// The cheats only work with the ported code (`--only-manual`).
+    /// The cheats only work with the ported code (not with `--original`).
     pub tweaks_on: bool,
     /// It can restart or go back to the main menu (not while recording or
     /// replaying).
@@ -124,8 +124,8 @@ pub struct Info<'a> {
     pub bios: Rom<'a>,
     /// Names of the connected pads (the first is player 1).
     pub pads: Vec<String>,
-    /// How the game is run (original ROM, manual port...).
-    pub mode: &'a str,
+    /// Playing the original program of the ROM (`--original`).
+    pub original: bool,
     /// Preview of the filters.
     pub preview: Shot<'a>,
     /// High score table (empty without a ROM).
@@ -240,7 +240,7 @@ fn tab_help(t: Tab) -> &'static str {
     match t {
         Tab::Display => tr("Cómo se ve el juego: filtros que imitan una pantalla de tubo, la proporción del píxel de la Neo Geo, un marco para las franjas negras, la pantalla completa y el idioma de los menús.", "How the game looks: filters that imitate a CRT screen, the Neo Geo pixel aspect ratio, a frame for the black bars, full screen and the language of the menus."),
         Tab::Sound => tr("Volumen del juego (música, voces y efectos salen mezclados del chip de sonido de la Neo Geo).", "Game volume (music, voices and effects come already mixed from the Neo Geo sound chip)."),
-        Tab::Game => tr("Velocidad del juego, región de la BIOS, vidas, dificultad, arma inicial y trucos. Los ajustes de partida y los trucos sólo funcionan con el código portado a mano (arranca con --only-manual).", "Game speed, BIOS region, lives, difficulty, starting weapon and cheats. Game settings and cheats only work with the hand-ported code (start with --only-manual)."),
+        Tab::Game => tr("Velocidad del juego, región de la BIOS, vidas, dificultad, arma inicial y trucos. Los ajustes de partida y los trucos sólo funcionan con el port (arranca sin --original).", "Game speed, BIOS region, lives, difficulty, starting weapon and cheats. Game settings and cheats only work with the port (start without --original)."),
         Tab::Controls => tr("Teclas y botones de cada jugador, y los mandos conectados.", "Keys and buttons for each player, and the connected gamepads."),
         Tab::Debug => tr("Herramientas para probar el port: en qué modo arranca la máquina, a qué velocidad va el tiempo, un panel de datos sobre la partida, forzar cosas en ella y grabarla.\nEn la partida: F4 fuerza otra vez lo elegido, F6 panel, F7 pausa y avanza un frame, F8 más lento, F9 más rápido, P seguir.", "Tools to test the port: the mode the machine starts in, how fast time goes, a data panel over the game, forcing things in it and recording it.\nIn game: F4 forces the chosen thing again, F6 panel, F7 pause and advance one frame, F8 slower, F9 faster, P resume."),
     }
@@ -312,7 +312,7 @@ fn items(t: Tab, tweaks_on: bool) -> Vec<Item> {
             R(Row::Speed),
             S(tr("MÁQUINA", "MACHINE")),
             R(Row::Region),
-            S(if tweaks_on { tr("PARTIDA", "GAME") } else { tr("PARTIDA · SÓLO CON --only-manual", "GAME · ONLY WITH --only-manual") }),
+            S(if tweaks_on { tr("PARTIDA", "GAME") } else { tr("PARTIDA · SÓLO CON EL PORT", "GAME · ONLY WITH THE PORT") }),
             R(Row::Lives),
             R(Row::Difficulty),
             R(Row::Weapon),
@@ -525,7 +525,7 @@ fn row_help(r: Row, s: &State) -> String {
         Row::Speed if s.fluid => tr("Fluida: el procesador del juego va al doble de rápido, así que las partes con muchos enemigos y explosiones ya no van a cámara lenta. El juego no va más deprisa: sigue el ritmo de la pantalla.", "Smooth: the game processor runs twice as fast, so the parts with many enemies and explosions no longer go in slow motion. The game is not faster: it follows the pace of the screen.").to_string(),
         Row::Speed => tr("Precisa: el procesador va a la velocidad de la recreativa, con las mismas ralentizaciones cuando hay mucho en pantalla. Es el modo para jugar igual que en la máquina original.", "Accurate: the processor runs at the speed of the arcade machine, with the same slowdowns when there is a lot on screen. The mode to play just like on the original machine.").to_string(),
         Row::Region => region_help(s.region).to_string(),
-        Row::RecordNet => tr("Guarda cada partida en red en un fichero nuevo «red-NNNN.txt» (los mandos de los dos, no vídeo), en la carpeta records. Se vuelve a ver con --only-manual --keep-going --replay FICHERO. Vale para la siguiente partida.", "Saves each network match in a new file “red-NNNN.txt” (both players' inputs, not video) in the records folder. Watch it again with --only-manual --keep-going --replay FILE. Applies to the next match.").to_string(),
+        Row::RecordNet => tr("Guarda cada partida en red en un fichero nuevo «red-NNNN.txt» (los mandos de los dos, no vídeo), en la carpeta records. Se vuelve a ver con --replay FICHERO. Vale para la siguiente partida.", "Saves each network match in a new file “red-NNNN.txt” (both players' inputs, not video) in the records folder. Watch it again with --replay FILE. Applies to the next match.").to_string(),
         Row::Original => tr("Quita todos los trucos y deja la partida exactamente como en el original.", "Removes every cheat and leaves the game exactly as the original.").to_string(),
         Row::Controls => tr("Asigna teclas y botones a cada jugador (hasta cuatro por acción). También con F1. Se guarda en input.cfg.", "Assigns keys and buttons to each player (up to four per action). Also with F1. Saved in input.cfg.").to_string(),
         Row::Pad1 | Row::Pad2 => tr("El primer mando que se conecta es el jugador 1 y el segundo, el jugador 2. Sin mando se juega con el teclado: jugador 1 con cursores, Z X C V, 1 START y 5 moneda; jugador 2 con I J K L, Q W E R, 2 START y 6 moneda.", "The first gamepad connected is player 1 and the second is player 2. Without a gamepad you play with the keyboard: player 1 with arrow keys, Z X C V, 1 START and 5 coin; player 2 with I J K L, Q W E R, 2 START and 6 coin.").to_string(),
@@ -545,7 +545,7 @@ fn row_help(r: Row, s: &State) -> String {
         Row::StopTake => tr("Deja de grabar (y guarda el fichero) o de reproducir. La partida sigue contigo a los mandos.", "Stops recording (and saves the file) or playing. The game continues with you at the controls.").to_string() + if s.takes.last.is_empty() { "" } else { "\n" } + &s.takes.last,
     };
     if is_tweak(r) && !s.tweaks_on {
-        h.push_str(tr("\nLos ajustes de partida sólo funcionan con el código portado a mano: arranca con --only-manual.", "\nGame settings only work with the hand-ported code: start with --only-manual."));
+        h.push_str(tr("\nLos ajustes de partida sólo funcionan con el port: arranca sin --original.", "\nGame settings only work with the port: start without --original."));
     }
     h
 }
@@ -1702,6 +1702,7 @@ impl Launcher {
         let mut x = m.x0;
         let file = |r: &Rom| match r {
             Rom::Ready { path, bytes } => (format!("{} · {} MB", file_name(path), ((bytes + 512 * 1024) / (1024 * 1024)).max(1)), theme::OK),
+            Rom::Missing(p) if p.as_os_str().is_empty() => (tr("Sin elegir", "Not chosen").to_string(), theme::ACCENT),
             Rom::Missing(_) => (tr("No encontrado", "Not found").to_string(), theme::ACCENT),
             Rom::Failed(_) => (tr("No válido", "Not valid").to_string(), theme::ACCENT),
         };
@@ -1720,7 +1721,8 @@ impl Launcher {
             ui.text_at(canvas, Face::Regular, vs, x, cy - vl / 2, &val, theme::TEXT);
             x += ui.width_at(Face::Regular, vs, &val) + m.px(36.0);
         }
-        let ver = format!("v{} · {}", env!("CARGO_PKG_VERSION"), info.mode);
+        let v = if crate::VERSION.starts_with(|c: char| c.is_ascii_digit()) { "v" } else { "" };
+        let ver = format!("{v}{}{}", crate::VERSION, if info.original { " · original ROM" } else { "" });
         let hs = m.size(18.0);
         let (hl, _) = ui.line_at(Face::Regular, hs);
         let vw = ui.width_at(Face::Regular, hs, &ver);
@@ -1738,8 +1740,10 @@ impl Launcher {
             // First the BIOSes, then the game.
             Some(match (&info.bios, &info.rom) {
                 (Rom::Failed(p), _) => trf!("{} no contiene las BIOS de la Neo Geo: usa CARGAR BIOS o arrastra neogeo.zip a la ventana.", "{} has no Neo Geo BIOS: use LOAD BIOS or drag neogeo.zip onto the window.", p.display()),
+                (Rom::Missing(p), _) if p.as_os_str().is_empty() => tr("Falta la BIOS de la Neo Geo: usa CARGAR BIOS o arrastra neogeo.zip a la ventana.", "The Neo Geo BIOS is missing: use LOAD BIOS or drag neogeo.zip onto the window.").to_string(),
                 (Rom::Missing(p), _) => trf!("Faltan las BIOS de la Neo Geo ({}): usa CARGAR BIOS o arrastra neogeo.zip a la ventana.", "The Neo Geo BIOS is missing ({}): use LOAD BIOS or drag neogeo.zip onto the window.", p.display()),
                 (_, Rom::Failed(p)) => trf!("{} no es un romset de Metal Slug: usa CARGAR ROM o arrastra mslug.zip a la ventana.", "{} is not a Metal Slug romset: use LOAD ROM or drag mslug.zip onto the window.", p.display()),
+                (_, Rom::Missing(p)) if p.as_os_str().is_empty() => tr("Falta el juego: usa CARGAR ROM o arrastra mslug.zip a la ventana.", "The game is missing: use LOAD ROM or drag mslug.zip onto the window.").to_string(),
                 (_, Rom::Missing(p)) => trf!("No se encuentra {}: usa CARGAR ROM o arrastra mslug.zip a la ventana.", "{} not found: use LOAD ROM or drag mslug.zip onto the window.", p.display()),
                 _ => tr("No arranca con estos ficheros: prueba con otro romset.", "It does not boot with these files: try another romset.").to_string(),
             })
@@ -2660,7 +2664,7 @@ mod tests {
     }
 
     #[test]
-    fn tweaks_need_only_manual() {
+    fn tweaks_need_the_port() {
         assert_eq!(change(Row::InfLives, &state(false), 1), None);
         let Some(Cmd::Tweaks(t)) = change(Row::InfLives, &state(true), 1) else { panic!() };
         assert!(t.infinite_lives);
@@ -2753,7 +2757,7 @@ mod tests {
         assert_eq!(l.tab, Tab::Sound);
         l.key(Keycode::Right, &s, true);
         assert_eq!(l.tab, Tab::Game);
-        // Without --only-manual, in GAME only the speed, the region and
+        // With --original, in GAME only the speed, the region and
         // recording online games stay enabled.
         assert!((0..l.rows().len()).all(|i| l.row_ok(i, &s) == matches!(l.rows()[i], Row::Speed | Row::Region | Row::RecordNet)));
         l.key(Keycode::E, &s, true);

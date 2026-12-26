@@ -249,7 +249,7 @@ impl App {
 
     fn force_now(&mut self) {
         self.m.force(list::pick(self.force, self.place));
-        self.message = format!("Forzado: {}{}", FORCED[self.force].0, if self.paused { " (appears on resuming)" } else { "" });
+        self.message = format!("Forced: {}{}", FORCED[self.force].1, if self.paused { " (appears on resuming)" } else { "" });
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
@@ -365,7 +365,7 @@ impl App {
                 self.paused = false;
             }
             ui.separator();
-            ui.label("Ir al frame");
+            ui.label("Go to frame");
             let r = ui.add(egui::TextEdit::singleline(&mut self.goto).desired_width(56.0));
             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 match self.goto.trim().parse::<u32>() {
@@ -578,7 +578,7 @@ impl App {
             p.circle_filled(c, 3.0, color);
         }
         if let (true, Some(h)) = (self.paused, self.hit.as_ref().filter(|h| !h.text.is_empty())) {
-            let text = p.layout(format!("Parado: {}", h.text), egui::FontId::proportional(14.0), Color32::BLACK, rect.width() - 20.0);
+            let text = p.layout(format!("Stopped: {}", h.text), egui::FontId::proportional(14.0), Color32::BLACK, rect.width() - 20.0);
             let min = egui::pos2(rect.center().x - text.size().x / 2.0, rect.top() + 8.0);
             p.rect_filled(egui::Rect::from_min_size(min, text.size()).expand(5.0), 3.0, Color32::from_rgb(255, 214, 64));
             p.galley(min, text, Color32::BLACK);
@@ -590,14 +590,14 @@ impl App {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.strong("Force");
-            egui::ComboBox::from_id_salt("force").width(230.0).height(480.0).selected_text(FORCED[self.force].0).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("force").width(230.0).height(480.0).selected_text(FORCED[self.force].1).show_ui(ui, |ui| {
                 for (i, f) in FORCED.iter().enumerate() {
-                    ui.selectable_value(&mut self.force, i, f.0);
+                    ui.selectable_value(&mut self.force, i, f.1);
                 }
             });
             ui.add_enabled_ui(list::placed(self.force), |ui| {
                 for (i, p) in PLACES.iter().enumerate() {
-                    ui.radio_value(&mut self.place, i, p.0);
+                    ui.radio_value(&mut self.place, i, p.1);
                 }
             });
             if ui.button("Force it (F4)").clicked() {
